@@ -271,7 +271,7 @@ fun SettingsScreen(
 
         AppearanceCard(
             dynamicColor = model.dynamicColor,
-            onDynamicColorChange = { model.setDynamicColor(it) },
+            onDynamicColorChange = { model.updateDynamicColor(it) },
             modifier = Modifier.entrance(5, entrance),
         )
 

@@ -72,7 +72,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     var dynamicColor by mutableStateOf(uiPrefs.getBoolean(KEY_DYNAMIC_COLOR, false))
         private set
 
-    fun setDynamicColor(on: Boolean) {
+    fun updateDynamicColor(on: Boolean) {
         dynamicColor = on
         uiPrefs.edit().putBoolean(KEY_DYNAMIC_COLOR, on).apply()
     }
