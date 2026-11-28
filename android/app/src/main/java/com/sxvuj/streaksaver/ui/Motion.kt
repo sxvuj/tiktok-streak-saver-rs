@@ -20,7 +20,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -74,11 +73,12 @@ object Motion {
 // --- Screen transitions --------------------------------------------------------------------------
 
 /** Material "fade through": used between bottom bar tabs, which are not related to each other. */
-fun fadeThrough(): ContentTransform =
-    (fadeIn(tween(220, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
-        scaleIn(tween(320, delayMillis = 90, easing = Motion.EmphasizedDecelerate), initialScale = 0.94f))
-        .togetherWith(fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)))
-        .using(SizeTransform(clip = false))
+fun fadeThrough(): ContentTransform = ContentTransform(
+    targetContentEnter = fadeIn(tween(220, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
+        scaleIn(tween(320, delayMillis = 90, easing = Motion.EmphasizedDecelerate), initialScale = 0.94f),
+    initialContentExit = fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)),
+    sizeTransform = SizeTransform(clip = false),
+)
 
 /** Material "shared axis X": used to go one level deeper (forward) and back again. */
 fun sharedAxisX(forward: Boolean): ContentTransform {
