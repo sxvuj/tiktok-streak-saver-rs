@@ -74,5 +74,6 @@ object RustCore {
     external fun buildRunPlanJson(storageDir: String, targetedIdsCsv: String): String
     external fun runStartJson(storageDir: String, targetedIdsCsv: String): String
     external fun runCallbackJson(user: String, success: Boolean, error: String): String
+    external fun runSkipRemaining(reason: String, inFlight: Boolean): Int
     external fun runFinishJson(): String
 }

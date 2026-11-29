@@ -181,7 +181,7 @@ The workflow checks that the tag matches the app version, builds and verifies th
 | Language | C# on .NET MAUI | Rust core with a Kotlin and Compose Android shell |
 | App id | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
 | App name | Streak Saver | Streak Saver RS |
-| Version | 2.2.0 | starts at 1.0.0 (now 1.3.1) |
+| Version | 2.2.0 | starts at 1.0.0 (now 1.3.2) |
 | Platforms | Android, experimental iOS | Android |
 | Update source | Jon2G releases | this repository's releases |
 

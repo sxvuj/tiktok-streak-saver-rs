@@ -60,14 +60,50 @@ pub fn escape_js_literal(input: &str) -> String {
 
 /// Renders `tiktok_automation.js` with `[UserName]`, `[Message]`, and `[IsGroup]` substituted.
 pub fn render_automation_script(username: &str, message: &str, is_group: bool) -> String {
+    render_automation_script_for(username, "", message, is_group)
+}
+
+/// Renders `tiktok_automation.js` for one chat. `display_name` is the nickname saved at import;
+/// the script opens chats showing it first, and still only sends after the @username matches.
+///
+/// Placeholders are filled in one pass over the template, so a message or nickname that happens to
+/// contain text like `[IsGroup]` is never substituted a second time.
+pub fn render_automation_script_for(
+    username: &str,
+    display_name: &str,
+    message: &str,
+    is_group: bool,
+) -> String {
     let safe_user = escape_js_literal(username.trim());
+    let safe_display = escape_js_literal(display_name.trim());
     let safe_msg = escape_js_literal(message);
     let is_group_str = if is_group { "true" } else { "false" };
+    let placeholders: [(&str, &str); 4] = [
+        ("[UserName]", &safe_user),
+        ("[DisplayName]", &safe_display),
+        ("[Message]", &safe_msg),
+        ("[IsGroup]", is_group_str),
+    ];
 
-    TIKTOK_AUTOMATION_JS
-        .replace("[UserName]", &safe_user)
-        .replace("[Message]", &safe_msg)
-        .replace("[IsGroup]", is_group_str)
+    let template = TIKTOK_AUTOMATION_JS;
+    let mut out = String::with_capacity(template.len() + message.len() + 64);
+    let mut rest = template;
+    while let Some(start) = rest.find('[') {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        match placeholders.iter().find(|(key, _)| tail.starts_with(key)) {
+            Some((key, value)) => {
+                out.push_str(value);
+                rest = &tail[key.len()..];
+            }
+            None => {
+                out.push('[');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Configuration for a single automation run.
@@ -310,7 +346,12 @@ impl RunStateMachine {
             }
         };
 
-        let script = render_automation_script(&friend.username, &message, friend.is_group);
+        let script = render_automation_script_for(
+            &friend.username,
+            &friend.display_name,
+            &message,
+            friend.is_group,
+        );
         AutomationAction::InjectScript {
             friend_id: friend.id,
             target_name: friend.username,
@@ -376,7 +417,14 @@ impl RunStateMachine {
         }
 
         // Failure path: retry up to `max_retries_per_friend` before recording final failure.
-        if self.current_attempt <= self.config.max_retries_per_friend {
+        // "Not found" comes from a scan of the whole chat list (twice), so one fresh-page retry is
+        // enough; two more full scans only burned the run's time and starved the chats after it.
+        let retry_budget = if error_message.contains(ERR_USER_NOT_FOUND) {
+            self.config.max_retries_per_friend.min(1)
+        } else {
+            self.config.max_retries_per_friend
+        };
+        if self.current_attempt <= retry_budget {
             self.current_attempt += 1;
             return self.next_action();
         }
@@ -390,6 +438,39 @@ impl RunStateMachine {
 
         self.advance_cursor();
         self.next_action()
+    }
+
+    /// Records every chat the run did not get to, so a run cut short (time limit, stop, TikTok
+    /// failing to load) shows them in the history instead of leaving them out silently. Friend
+    /// counters are not touched. `in_flight` says the current chat's script was still working when
+    /// the run ended (its message may or may not have gone out). Returns how many were recorded.
+    pub fn skip_remaining(&mut self, reason: &str, in_flight: bool, now: DateTime<Utc>) -> usize {
+        let reason = reason.trim();
+        let reason = if reason.is_empty() {
+            "run ended"
+        } else {
+            reason
+        };
+        let mut recorded = 0;
+        while let Some(current) = self.targets.get(self.cursor).cloned() {
+            let error = if recorded == 0 && in_flight {
+                format!("Run ended during this chat: {reason}")
+            } else {
+                format!("Not attempted: {reason}")
+            };
+            self.results.push(FriendMessageResult {
+                friend_id: current.id.clone(),
+                username: current.username.clone(),
+                display_name: current.display_name.clone(),
+                is_group: current.is_group,
+                failed: true,
+                error_message: Some(error),
+                timestamp: now,
+            });
+            recorded += 1;
+            self.advance_cursor();
+        }
+        recorded
     }
 
     /// Consumes the state machine and builds the final `StreakRunResult` for `run_history`.
@@ -603,6 +684,137 @@ mod tests {
         ));
         assert!(!friends[0].is_enabled);
         assert_eq!(friends[0].consecutive_failures, 3);
+    }
+
+    fn plain_config(max_retries: u32) -> AutomationConfig {
+        AutomationConfig {
+            max_retries_per_friend: max_retries,
+            skip_unreachable_users: true,
+            chat_priority: ChatPriority::Mixed,
+            randomize_messages: false,
+            custom_message: "streak".to_string(),
+            random_messages: None,
+        }
+    }
+
+    fn inject_target(action: &AutomationAction) -> Option<(String, u32)> {
+        match action {
+            AutomationAction::InjectScript {
+                target_name,
+                attempt,
+                ..
+            } => Some((target_name.clone(), *attempt)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn not_found_is_retried_once_other_errors_use_the_full_budget() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "aaron", "Aaron"),
+            FriendConfig::new_friend("f2", "dea", "Dea"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let mut sm = RunStateMachine::new(plan, plain_config(2), ts(10));
+        let first = sm.next_action();
+        let first_target = inject_target(&first);
+        assert!(first_target.is_some());
+        let (who, _) = first_target.unwrap_or_default();
+        let other = if who == "aaron" { "dea" } else { "aaron" };
+
+        let not_found = format!("{ERR_USER_NOT_FOUND} (checked 40 chats, end of list)");
+        let retry = sm.handle_callback(&who, false, &not_found, ts(10), &mut friends);
+        assert_eq!(inject_target(&retry), Some((who.clone(), 2)));
+        // Second "not found": recorded, move on to the next chat instead of a third scan.
+        let next = sm.handle_callback(&who, false, &not_found, ts(10), &mut friends);
+        assert_eq!(inject_target(&next), Some((other.to_string(), 1)));
+
+        // Any other error still gets two retries.
+        let a2 = sm.handle_callback(
+            other,
+            false,
+            "Message input not found",
+            ts(10),
+            &mut friends,
+        );
+        assert_eq!(inject_target(&a2), Some((other.to_string(), 2)));
+        let a3 = sm.handle_callback(
+            other,
+            false,
+            "Message input not found",
+            ts(10),
+            &mut friends,
+        );
+        assert_eq!(inject_target(&a3), Some((other.to_string(), 3)));
+    }
+
+    #[test]
+    fn a_cut_short_run_lists_the_chats_it_did_not_reach() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "a", "A"),
+            FriendConfig::new_friend("f2", "b", "B"),
+            FriendConfig::new_friend("f3", "c", "C"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let mut sm = RunStateMachine::new(plan, plain_config(0), ts(10));
+        let first = sm.next_action();
+        let first_target = inject_target(&first);
+        assert!(first_target.is_some());
+        let (who, _) = first_target.unwrap_or_default();
+        let _ = sm.handle_callback(&who, true, "", ts(10), &mut friends);
+
+        let skipped = sm.skip_remaining("Stopped after 40 minutes.", true, ts(11));
+        assert_eq!(skipped, 2);
+        let result = sm.finish(ts(11));
+        assert_eq!(result.friend_results.len(), 3);
+        assert_eq!(result.sent_count(), 1);
+        assert_eq!(result.failed_count(), 2);
+        let errors: Vec<String> = result
+            .friend_results
+            .iter()
+            .filter_map(|r| r.error_message.clone())
+            .collect();
+        assert_eq!(
+            errors,
+            vec![
+                "Run ended during this chat: Stopped after 40 minutes.".to_string(),
+                "Not attempted: Stopped after 40 minutes.".to_string(),
+            ]
+        );
+        // Never-tried chats do not count toward the three-strikes auto-disable.
+        assert!(friends
+            .iter()
+            .all(|f| f.consecutive_failures == 0 && f.is_enabled));
+    }
+
+    #[test]
+    fn skip_remaining_between_chats_marks_none_as_in_flight() {
+        let friends = vec![FriendConfig::new_friend("f1", "a", "A")];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let mut sm = RunStateMachine::new(plan, plain_config(0), ts(10));
+        let _ = sm.next_action();
+        assert_eq!(sm.skip_remaining("", false, ts(10)), 1);
+        let result = sm.finish(ts(10));
+        assert_eq!(
+            result.friend_results[0].error_message.as_deref(),
+            Some("Not attempted: run ended")
+        );
+    }
+
+    #[test]
+    fn script_gets_the_display_name_and_placeholders_are_filled_once() {
+        let js =
+            render_automation_script_for("aaron.fa", "Aaron [IsGroup] 🔥", "hi [UserName]", false);
+        assert!(js.contains("var userName = 'aaron.fa';"));
+        assert!(js.contains("var displayName = 'Aaron [IsGroup] 🔥';"));
+        assert!(js.contains("var message = 'hi [UserName]';"));
+        assert!(js.contains("var isGroup = 'false' === 'true';"));
+        // The guard for an unrendered template must survive rendering untouched.
+        assert!(js.contains("'[Display' + 'Name]'"));
+        // The old three-argument form leaves the display name empty.
+        let legacy = render_automation_script("dea", "streak", true);
+        assert!(legacy.contains("var displayName = '';"));
+        assert!(legacy.contains("var isGroup = 'true' === 'true';"));
     }
 
     #[test]

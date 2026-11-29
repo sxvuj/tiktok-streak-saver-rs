@@ -79,6 +79,12 @@ impl RunSession {
         action
     }
 
+    /// Records the chats this run will not get to (see [`RunStateMachine::skip_remaining`]).
+    /// Call it before [`RunSession::finish`] when a run is cut short.
+    pub fn skip_remaining(&mut self, reason: &str, in_flight: bool, now: DateTime<Utc>) -> usize {
+        self.machine.skip_remaining(reason, in_flight, now)
+    }
+
     /// Ends the run, saves friend counters and appends a history entry when anything was
     /// attempted. Also used when the user stops a run early: what was done so far is kept.
     pub fn finish(self, now: DateTime<Utc>) -> Result<RunSummary> {
@@ -231,8 +237,9 @@ mod tests {
 
         let (mut run, first) = RunSession::start(store.clone(), &[], now()).unwrap();
         let mut action = first;
-        // Two retries per friend, so three failed callbacks end the attempt.
-        for _ in 0..3 {
+        // "Not found" gets one retry (the script already scanned the whole list), so two failed
+        // callbacks end the attempt.
+        for _ in 0..2 {
             assert_eq!(inject_target(&action), "ghost");
             action = run.callback("ghost", false, ERR_USER_NOT_FOUND, now());
         }

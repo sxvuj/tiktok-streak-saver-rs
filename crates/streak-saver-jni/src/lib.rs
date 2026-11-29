@@ -949,6 +949,27 @@ pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_runCallbackJson(
     respond(&mut env, res)
 }
 
+/// `RustCore.runSkipRemaining(reason: String, inFlight: Boolean): Int`
+/// Records the chats a run cut short did not get to, so they show in the history. Returns how
+/// many were recorded (0 when no run is in progress).
+#[no_mangle]
+pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_runSkipRemaining(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    reason: JString<'_>,
+    in_flight: jboolean,
+) -> jint {
+    let reason = read_jstring(&mut env, reason).unwrap_or_default();
+    let mut guard = lock_run();
+    match guard.as_mut() {
+        Some(run) => {
+            let n = run.skip_remaining(&reason, in_flight == JNI_TRUE, Utc::now());
+            jint::try_from(n).unwrap_or(jint::MAX)
+        }
+        None => 0,
+    }
+}
+
 /// `RustCore.runFinishJson(): String` (JSON `RunSummary`)
 /// Ends the run, writes friend counters and the history entry.
 #[no_mangle]

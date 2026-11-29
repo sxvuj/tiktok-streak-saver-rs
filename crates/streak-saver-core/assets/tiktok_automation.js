@@ -5,13 +5,13 @@
     var userName = '[UserName]';
     var message = '[Message]';
     var isGroup = '[IsGroup]' === 'true';
+    // Nickname saved when the friend was imported. Only used to decide which chats to open first;
+    // the message is only sent after the open chat's @username (or group name) matches.
+    var displayName = '[DisplayName]';
+    if (displayName === '[Display' + 'Name]') displayName = '';
     var found = false;
-    var chatIndex = 0;
     var chatItems = [];
-    var maxScrollAttempts = 50;
-    var scrollAttempts = 0;
     var checkedUsernames = {};
-    var newItemsFound = 0;
 
     // ── Run token ────────────────────────────────────────────────────────────
     // The app sets window.__streakToken right before injecting this script and clears or replaces
@@ -190,41 +190,52 @@
 
     // ── Chat Item Discovery ──────────────────────────────────────────────────
 
+    // Most specific first. TikTok periodically renames data-e2e values, so a few fallbacks stay,
+    // but a broad match must never pick the list itself as a "chat".
+    var ITEM_SELECTORS = [
+        "[data-e2e='dm-new-conversation-item']",
+        "[data-e2e*='conversation-item']",
+        "[data-e2e*='chat-list-item']",
+        "[data-e2e*='chat-item']",
+        "a[href*='/messages/']",
+        "[class*='ConversationItem']",
+        "[class*='conversation-item']",
+        "[data-e2e*='conversation']"
+    ];
+    var lastItemSelector = '';
+
     var findChatItems = function () {
-        // Primary: current TikTok DM selectors
-        var items = document.querySelectorAll("[data-e2e*='dm-new-conversation-item'], [data-e2e*='conversation-item'], [data-e2e*='conversation']");
-        if (items.length > 0) {
-            log('[FIND] Found ' + items.length + ' items via: conversation selectors');
-            return items;
-        }
-
-        // Fallback selectors — TikTok periodically renames data-e2e values.
-        // Keep these specific. Broad class/role matches click the wrong row.
-        var fallbacks = [
-            "a[href*='/messages/']",
-            "[data-e2e*='chat-list-item']",
-            "[data-e2e*='chat-item']",
-            "[class*='ConversationItem']",
-            "[class*='conversation-item']"
-        ];
-        for (var i = 0; i < fallbacks.length; i++) {
+        for (var i = 0; i < ITEM_SELECTORS.length; i++) {
+            var matches;
             try {
-                items = document.querySelectorAll(fallbacks[i]);
-                if (items.length > 0) {
-                    log('[FIND] Found ' + items.length + ' items via fallback: ' + fallbacks[i]);
-                    return items;
+                matches = document.querySelectorAll(ITEM_SELECTORS[i]);
+            } catch (e) {
+                continue;
+            }
+            if (!matches.length) continue;
+            // An element that contains another match is a wrapper (for example the whole list), not
+            // a chat row. Taking it as row 1 made the script look for the scroll container above the
+            // list, find none and give up after the first screen.
+            var rows = [];
+            for (var j = 0; j < matches.length; j++) {
+                if (!matches[j].querySelector(ITEM_SELECTORS[i])) rows.push(matches[j]);
+            }
+            if (rows.length) {
+                if (lastItemSelector !== ITEM_SELECTORS[i]) {
+                    lastItemSelector = ITEM_SELECTORS[i];
+                    log('[FIND] Chat rows via ' + ITEM_SELECTORS[i]);
                 }
-            } catch (e) { }
+                return rows;
+            }
         }
-
         log('[FIND] WARNING: No chat items found with any selector');
         return [];
     };
 
-    var findChatListContainer = function () {
-        if (chatItems.length > 0) {
-            var parent = chatItems[0].parentElement;
-            while (parent && parent !== document.body) {
+    var findChatListContainer = function (rows) {
+        if (rows && rows.length > 0) {
+            var parent = rows[0].parentElement;
+            while (parent && parent !== document.body && parent !== document.documentElement) {
                 if (parent.scrollHeight > parent.clientHeight + 10) {
                     return parent;
                 }
@@ -240,47 +251,281 @@
         return null;
     };
 
-    // ── Scroll & Retry ───────────────────────────────────────────────────────
+    // ── Scanning the chat list ───────────────────────────────────────────────
+    //
+    // TikTok renders only the chats near the visible part of the list (virtualized) and loads older
+    // chats when the bottom is reached. The old scan jumped three screens at a time and then only
+    // looked at the last 15 rows, so whole stretches of the list were never checked and a friend who
+    // happened to sit there was reported as "not found" every run. Now the list is walked from the
+    // top in steps smaller than one screen, and every row is looked at.
+    //
+    // Pass 1 opens only rows whose text shows the friend's display name or username (fast, usually
+    // finds the friend with one click). Pass 2 opens every row that was not opened yet, for friends
+    // whose nickname changed. Nothing is ever sent before the open chat's @username is confirmed.
 
-    var scrollAndRetry = function () {
-        scrollAttempts++;
-        if (scrollAttempts > maxScrollAttempts) {
-            log('[SCROLL] Max scroll attempts reached (' + maxScrollAttempts + ')');
-            reportError('User not found in chat list');
-            return;
-        }
-        var container = findChatListContainer();
-        if (!container) {
-            log('[SCROLL] No scrollable chat container found');
-            reportError('User not found in chat list');
-            return;
-        }
-        var prevScrollTop = container.scrollTop;
-        var prevCount = chatItems.length;
-        // Scroll by one viewport height, not to the bottom — TikTok's virtualized
-        // list recycles DOM nodes and jumping to scrollHeight skips conversations.
-        container.scrollTop += container.clientHeight * 3;
-        log('[SCROLL] Scrolling chat list (attempt ' + scrollAttempts + '/' + maxScrollAttempts + ', scrolling by ' + (container.clientHeight * 3) + 'px)...');
-        later(function () {
-            chatItems = findChatItems();
-            log('[SCROLL] After scroll: ' + chatItems.length + ' items, scrollTop: ' + container.scrollTop + ' (was ' + prevScrollTop + ')');
+    var container = null;
+    var pass = 1;
+    var rowNames = {};       // row text -> chat name it opened ('' when it showed no name)
+    var rowsSeen = {};
+    var rowsSeenCount = 0;
+    var passSeen = {};       // rows looked at in the current pass
+    var opened = 0;
+    var scrollSteps = 0;
+    var MAX_SCROLL_STEPS = 400;
 
-            if (container.scrollTop <= prevScrollTop) {
-                log('[SCROLL] Scroll did not move — end of list');
-                reportError('User not found in chat list');
+    var rowKey = function (row) {
+        return squash(row.textContent).toLowerCase();
+    };
+
+    var findChatHeader = function () {
+        return document.querySelector('[data-e2e="chat-header"]') ||
+            document.querySelector('[class*="ChatHeader"]') ||
+            document.querySelector('[class*="chatHeader"]') ||
+            document.querySelector('[class*="DivChatHeader"]');
+    };
+
+    // What the header shows right now, without logging (used while waiting for a chat to open).
+    var headerSignature = function () {
+        var header = findChatHeader();
+        if (!header) return '';
+        var link = header.querySelector('a[href*="/@"]');
+        var text = squash(header.textContent);
+        if (!link && !text) return '';
+        return (link ? link.getAttribute('href') : '') + '|' + text;
+    };
+
+    var currentChatName = function () {
+        return isGroup ? findCurrentChatName() : findCurrentChatUsername();
+    };
+
+    var rowProfileName = function (row) {
+        var links = row.querySelectorAll('a[href*="/@"]');
+        for (var i = 0; i < links.length; i++) {
+            var match = (links[i].getAttribute('href') || '').match(/\/@([^\/?#]+)/);
+            if (match && match[1]) return match[1];
+        }
+        return '';
+    };
+
+    var rowLooksLikeTarget = function (row) {
+        var text = (row.textContent || '').toLowerCase();
+        var dn = displayName.toLowerCase().trim();
+        var un = userName.toLowerCase().trim();
+        return (dn !== '' && text.indexOf(dn) !== -1) || (un !== '' && text.indexOf(un) !== -1);
+    };
+
+    // Clicks a row and waits until the header shows another chat. The old fixed 1.5 s wait read the
+    // previous chat's header on slow phones, so the friend's row was passed over.
+    var openRow = function (row, done) {
+        var before = headerSignature();
+        var clicks = 0;
+        var waited = 0;
+        var click = function () {
+            clicks++;
+            row.click();
+        };
+        var poll = function () {
+            waited += 250;
+            var sig = headerSignature();
+            if (sig !== '' && sig !== before) {
+                // Give the header one more moment to finish rendering.
+                later(function () {
+                    done(currentChatName());
+                }, 300);
+                return;
+            }
+            if (waited >= (clicks === 1 ? 4000 : 3000)) {
+                if (clicks < 2 && row.isConnected) {
+                    log('[CHAT] Chat did not change, clicking again');
+                    click();
+                    waited = 0;
+                    later(poll, 250);
+                    return;
+                }
+                // Still the same header: this row is most likely the chat that was already open.
+                done(sig === '' ? '' : currentChatName());
+                return;
+            }
+            later(poll, 250);
+        };
+        click();
+        later(poll, 250);
+    };
+
+    var notFound = function (reason) {
+        log('[SCAN] Not found after ' + rowsSeenCount + ' chats (' + opened + ' opened): ' + reason);
+        reportError('User not found in chat list (checked ' + rowsSeenCount + ' chats, ' + reason + ')');
+    };
+
+    // Looks at every chat row on screen, then calls onDone() if the target was not among them.
+    var scanVisible = function (onDone) {
+        var rows = findChatItems();
+        var i = 0;
+        var requeries = 0;
+        var next = function () {
+            if (found) return;
+            if (i >= rows.length) {
+                // Opening a chat can make TikTok re-render the list, replacing row elements. Look
+                // once more for rows on screen that this pass has not looked at yet.
+                var fresh = [];
+                if (requeries < 3) {
+                    var again = findChatItems();
+                    for (var r = 0; r < again.length; r++) {
+                        var k = rowKey(again[r]);
+                        if (k && !passSeen[k]) fresh.push(again[r]);
+                    }
+                }
+                if (fresh.length) {
+                    requeries++;
+                    rows = fresh;
+                    i = 0;
+                    next();
+                    return;
+                }
+                onDone();
+                return;
+            }
+            var row = rows[i++];
+            if (!row.isConnected) {
+                next();
+                return;
+            }
+            var key = rowKey(row);
+            if (!key) {
+                next();
+                return;
+            }
+            passSeen[key] = true;
+            if (!rowsSeen[key]) {
+                rowsSeen[key] = true;
+                rowsSeenCount++;
+            }
+            if (Object.prototype.hasOwnProperty.call(rowNames, key)) {
+                next();
                 return;
             }
 
-            // After scrolling, clicking items near the top scrolls the sidebar
-            // back up, undoing our scroll. Only check items from the lower portion
-            // of the list where new content from the scroll appears.
-            // Use max(0, prevCount - 5) to catch a few overlapping items for safety.
-            var startFrom = Math.max(0, prevCount - 15);
-            newItemsFound = 0;
-            log('[SCROLL] Scanning from item ' + (startFrom + 1) + '/' + chatItems.length + ' (known: ' + Object.keys(checkedUsernames).length + ' users)');
-            chatIndex = startFrom;
-            checkNextChat();
-        }, 2000);
+            // A row that links to a profile tells us who it is without opening it.
+            var inline = rowProfileName(row);
+            if (inline) {
+                if (isGroup) {
+                    rowNames[key] = ''; // a DM, never the group
+                    next();
+                    return;
+                }
+                if (!isTargetUser(inline)) {
+                    rowNames[key] = inline;
+                    checkedUsernames[inline.toLowerCase()] = true;
+                    next();
+                    return;
+                }
+            } else if (pass === 1 && !rowLooksLikeTarget(row)) {
+                next();
+                return;
+            }
+
+            var pos = container ? container.scrollTop : 0;
+            opened++;
+            log('[CHAT] Opening "' + (row.textContent || '').trim().substring(0, 30) + '" (pass ' + pass + ', ' + rowsSeenCount + ' chats seen)');
+            openRow(row, function (name) {
+                rowNames[key] = name || '';
+                if (name) checkedUsernames[name.toLowerCase().trim()] = true;
+                log('[CHAT] Open chat: "' + (name || '').substring(0, 40) + '" (target: "' + userName + '")');
+                if (isTargetUser(name)) {
+                    found = true;
+                    log('[CHAT] MATCH: found ' + (isGroup ? 'group' : 'target user') + ' "' + name + '"');
+                    sendMessageViaButton();
+                    return;
+                }
+                // Opening a chat can scroll the sidebar; put it back so no row is skipped.
+                if (container && container.isConnected && container.scrollTop !== pos) {
+                    container.scrollTop = pos;
+                }
+                later(next, 50);
+            });
+        };
+        next();
+    };
+
+    // Scrolls down by most of one screen. Calls back with true when the list moved, false at the
+    // real end (after giving TikTok time to load older chats).
+    var stepDown = function (callback) {
+        if (container && !container.isConnected) {
+            container = findChatListContainer(findChatItems());
+        }
+        if (!container) {
+            callback(false, 'list does not scroll');
+            return;
+        }
+        if (++scrollSteps > MAX_SCROLL_STEPS) {
+            callback(false, 'scroll limit reached');
+            return;
+        }
+        var before = container.scrollTop;
+        var step = Math.max(100, Math.floor(container.clientHeight * 0.8));
+        container.scrollTop = before + step;
+        log('[SCROLL] Step ' + scrollSteps + ' (pass ' + pass + '): ' + before + ' -> ' + container.scrollTop + 'px, ' + rowsSeenCount + ' chats seen');
+        var waited = 0;
+        var poll = function () {
+            waited += 500;
+            if (container.scrollTop > before) {
+                later(function () {
+                    callback(true);
+                }, 300);
+                return;
+            }
+            // At the bottom. Older chats may still be loading on a slow connection.
+            if (waited >= 8000) {
+                callback(false, 'end of list');
+                return;
+            }
+            if (waited % 2000 === 0) {
+                log('[SCROLL] At the bottom, waiting for older chats (' + (waited / 1000) + 's)');
+                container.scrollTop = before + step;
+            }
+            later(poll, 500);
+        };
+        later(poll, 500);
+    };
+
+    var scrollToTop = function (callback) {
+        if (!container) {
+            callback();
+            return;
+        }
+        container.scrollTop = 0;
+        later(function () {
+            if (container.scrollTop > 0) container.scrollTop = 0;
+            later(callback, 500);
+        }, 500);
+    };
+
+    var sweep = function () {
+        scanVisible(function () {
+            stepDown(function (moved, reason) {
+                if (found) return;
+                if (moved) {
+                    sweep();
+                    return;
+                }
+                if (pass === 1) {
+                    pass = 2;
+                    passSeen = {};
+                    log('[SCAN] Name pass done (' + rowsSeenCount + ' chats, ' + opened + ' opened), now opening every chat');
+                    scrollToTop(sweep);
+                    return;
+                }
+                notFound(reason);
+            });
+        });
+    };
+
+    var startScan = function (rows) {
+        container = findChatListContainer(rows);
+        log('[SCAN] ' + rows.length + ' chats on screen, list ' + (container ? 'scrolls' : 'does not scroll') +
+            (displayName ? ', display name "' + displayName + '"' : ''));
+        // Always start at the top: the previous friend may have left the list scrolled down.
+        scrollToTop(sweep);
     };
 
     // ── Username Detection ───────────────────────────────────────────────────
@@ -295,7 +540,7 @@
             var headerLink = chatHeader.querySelector('a[href*="/@"]');
             if (headerLink) {
                 var href = headerLink.getAttribute('href') || '';
-                var match = href.match(/\/@([^\/]+)/);
+                var match = href.match(/\/@([^\/?#]+)/);
                 return match ? match[1] : '';
             }
             log('[HEADER] ChatHeader found but no a[href*="/@"] link inside it');
@@ -312,7 +557,7 @@
 
             if (!parentAttr || parentAttr === 'chat-header') {
                 var href = link.getAttribute('href') || '';
-                var match = href.match(/\/@([^\/]+)/);
+                var match = href.match(/\/@([^\/?#]+)/);
                 if (match && match[1]) {
                     return match[1];
                 }
@@ -328,7 +573,7 @@
             // Skip links in the nav bar (these are the logged-in user's own profile)
             if (pLink.closest('[data-e2e*="nav-"]') || pLink.closest('[data-e2e="profile-icon"]') || pLink.closest('nav')) continue;
             var href = pLink.getAttribute('href') || '';
-            var match = href.match(/\/@([^\/]+)/);
+            var match = href.match(/\/@([^\/?#]+)/);
             if (match && match[1]) {
                 log('[HEADER] Found username via last-resort profile link: ' + match[1]);
                 return match[1];
@@ -740,126 +985,6 @@
         }, 10);
     };
 
-    var searchForUserInCurrentChat = function () {
-        var currentName;
-        if (isGroup) {
-            currentName = findCurrentChatName();
-            log('[CHAT] Current chat: "' + (currentName || '(DM)').substring(0, 50) + '" (group target: "' + userName + '")');
-        } else {
-            currentName = findCurrentChatUsername();
-            log('[CHAT] Current chat username: "' + currentName + '" (target: "' + userName + '")');
-        }
-
-        if (currentName) {
-            checkedUsernames[currentName.toLowerCase()] = true;
-        }
-
-        if (isTargetUser(currentName)) {
-            found = true;
-            log('[CHAT] MATCH — Found ' + (isGroup ? 'group' : 'target user'));
-            sendMessageViaButton();
-            return true;
-        }
-
-        return false;
-    };
-
-    var checkNextChat = function () {
-        if (found || chatIndex >= chatItems.length) {
-            if (!found) {
-                log('[CHAT] Exhausted ' + chatItems.length + ' visible items (' + newItemsFound + ' new), trying scroll...');
-                scrollAndRetry();
-            }
-            return;
-        }
-
-        var chatItem = chatItems[chatIndex];
-
-        // Optimization: Detect type from list item before clicking to avoid unnecessary loads
-        var itemAvatars = chatItem.querySelectorAll('img');
-        var itemLinks = chatItem.querySelectorAll('a[href*="/@"]');
-
-        if (isGroup) {
-            // If searching for a group, but the list item has a clear profile link, it's a DM
-            if (itemLinks.length > 0) {
-                log('[CHAT] Item ' + (chatIndex + 1) + ' has profile link, skipping DM...');
-                chatIndex++;
-                later(checkNextChat, 10);
-                return;
-            }
-        } else {
-            // DM mode only pre-click optimization
-            for (var i = 0; i < itemLinks.length; i++) {
-                var href = itemLinks[i].getAttribute('href') || '';
-                var match = href.match(/\/@([^\/]+)/);
-                if (match && match[1]) {
-                    var inlineUsername = match[1].toLowerCase().trim();
-                    if (checkedUsernames[inlineUsername]) {
-                        chatIndex++;
-                        later(checkNextChat, 10);
-                        return;
-                    }
-                    if (isTargetUser(match[1])) {
-                        log('[CHAT] MATCH — Found @' + match[1] + ' in item ' + (chatIndex + 1) + ' (pre-click)');
-                        chatItem.click();
-                        found = true;
-                        later(sendMessageViaButton, 1500);
-                        return;
-                    }
-                    break;
-                }
-            }
-        }
-
-        log('[CHAT] Clicking item ' + (chatIndex + 1) + '/' + chatItems.length);
-        chatItem.click();
-
-        later(function () {
-            var currentName;
-            if (isGroup) {
-                // Group mode: get header text, skip DMs (which have profile links)
-                currentName = findCurrentChatName();
-                if (currentName) {
-                    log('[CHAT] Current chat: "' + currentName.substring(0, 50) + '" (group target: "' + userName + '")');
-                } else {
-                    // Has a profile link — this is a DM, skip it
-                    var dmUser = findCurrentChatUsername();
-                    log('[CHAT] Skipping DM: @' + dmUser);
-                    if (dmUser) checkedUsernames[dmUser.toLowerCase()] = true;
-                    chatIndex++;
-                    checkNextChat();
-                    return;
-                }
-            } else {
-                // DM mode: get username from header
-                currentName = findCurrentChatUsername();
-                log('[CHAT] Current chat username: "' + currentName + '" (target: "' + userName + '")');
-            }
-
-            var nameKey = currentName ? currentName.toLowerCase().trim() : '';
-
-            if (nameKey && checkedUsernames[nameKey]) {
-                chatIndex++;
-                checkNextChat();
-                return;
-            }
-
-            if (nameKey) {
-                checkedUsernames[nameKey] = true;
-                newItemsFound++;
-            }
-
-            if (isTargetUser(currentName)) {
-                found = true;
-                log('[CHAT] MATCH — Found ' + (isGroup ? 'group' : 'target user') + ': "' + currentName + '"');
-                sendMessageViaButton();
-                return;
-            }
-
-            chatIndex++;
-            checkNextChat();
-        }, 1500);
-    };
 
     // ── Initialization with Checkpoint Retries ───────────────────────────────
 
@@ -891,7 +1016,7 @@
 
                 if (chatItems.length > 0) {
                     log('[CHECKPOINT-4S] Items found, starting chat scan');
-                    checkNextChat();
+                    startScan(chatItems);
                     return;
                 }
 
@@ -908,7 +1033,7 @@
 
                     if (chatItems.length > 0) {
                         log('[CHECKPOINT-10S] Items found on retry, starting chat scan');
-                        checkNextChat();
+                        startScan(chatItems);
                         return;
                     }
 
