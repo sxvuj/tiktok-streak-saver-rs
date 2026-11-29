@@ -54,8 +54,12 @@ class StreakService : Service() {
          */
         private const val SILENCE_TIMEOUT_MS = 45_000L
 
-        /** Hard limit for one attempt at one chat, even while the script keeps reporting progress. */
-        private const val ATTEMPT_LIMIT_MS = 6L * 60L * 1000L
+        /**
+         * Hard limit for one attempt at one chat, even while the script keeps reporting progress.
+         * The script now opens every chat in the list when a friend's nickname changed, which on a
+         * long list and a slow phone can take several minutes.
+         */
+        private const val ATTEMPT_LIMIT_MS = 10L * 60L * 1000L
 
         /** Pause between chats (and before a retry), as in the original app, so TikTok settles. */
         private const val BETWEEN_CHATS_MS = 3_000L
@@ -346,6 +350,11 @@ class StreakService : Service() {
         if (!runActive) return
         val outcome: RunOutcome? = if (sessionOpen) {
             sessionOpen = false
+            // A run cut short (time limit, stop, TikTok not loading) lists the chats it did not get
+            // to in the history, instead of leaving them out as if they were never due.
+            val inFlight = awaiting != null
+            awaiting = null
+            runCatching { RustCore.runSkipRemaining(note ?: "run ended", inFlight) }
             Reply.parse(RustCore.runFinishJson()).obj?.let { RunOutcome.from(it) }
         } else {
             null

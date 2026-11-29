@@ -11,7 +11,7 @@ function escapeJs(s) {
   return s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n');
 }
 function render(user, msg, isGroup) {
-  return SCRIPT.replace('[UserName]', escapeJs(user)).replace('[Message]', escapeJs(msg)).replace('[IsGroup]', isGroup ? 'true' : 'false');
+  return SCRIPT.replace('[UserName]', escapeJs(user)).replace('[Message]', escapeJs(msg)).replace('[IsGroup]', isGroup ? 'true' : 'false').replace('[DisplayName]', '');
 }
 
 function makePage(opts) {
@@ -150,7 +150,7 @@ const people = () => [
 {
   const p = makePage({ chats: people() });
   p.inject('A', 'ambon', 'msg for ambon', false);
-  p.advance(6000); // A is mid-scan (clicking chats)
+  p.advance(1500); // A is mid-scan (the name pass finds a friend within a few seconds now)
   p.inject('B', 'dea', 'msg for dea', false); // replaces token
   p.advance(120000);
   check('2 stale script sent nothing', p.state.sent[5].length === 0, p.state.sent[5]);
@@ -193,7 +193,7 @@ const people = () => [
   const p = makePage({ chats: people() });
   p.inject('t6', 'nobody', 'x', false);
   p.advance(200000);
-  check('6 not found reported', p.state.results.length === 1 && p.state.results[0].err === 'User not found in chat list', p.state.results);
+  check('6 not found reported', p.state.results.length === 1 && /^User not found in chat list/.test(p.state.results[0].err), p.state.results);
   check('6 nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent);
 }
 

@@ -3,6 +3,25 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-11-30
+
+Fixes friends being reported as "User not found in chat list" even though their username never changed.
+
+### Fixed
+- **"User not found in chat list" for friends who are really there.** TikTok only renders the chats near the visible part of the list. The search (inherited unchanged from the original app) scrolled three screens at a time and then only looked at the last 15 rows, so whole stretches of the list were never checked. On a simulated 60 chat list, friends sitting at rows 12 to 23 and 39 to 47 were never found, every run. Which friends were hit depended only on where their chat sat in the list, not on their username. The list is now walked from the top in steps smaller than one screen and every row is looked at; a test sweeps all 60 positions and finds every friend.
+- The search always starts from the top of the list. Before, if the previous friend left the list scrolled down, a friend near the top was "not found".
+- After clicking a chat the script waits until the chat header actually changes (up to 4 seconds, then clicks once more) instead of a fixed 1.5 seconds, so a slow phone no longer reads the previous chat's name and passes over the friend.
+- A broad fallback selector could take the whole chat list as "chat number 1"; the scan then found no scroll container and gave up after the first screen. Wrappers are now ignored.
+- Opening a chat that scrolls the sidebar no longer makes the scan skip the rows below it.
+- A profile link with a query string (`/@name?lang=en`) no longer breaks the username match.
+
+### Changed
+- **Faster search.** The script first opens only the chats whose row shows the friend's saved nickname or username (usually one click), and only if that fails opens every chat in the list, for friends who changed their nickname. The message is still only sent after the open chat's @username matches.
+- "Not found" now says how far the search got, for example `User not found in chat list (checked 54 chats, end of list)`, so the history shows whether the whole list was searched.
+- A "not found" chat is retried once (on a fresh page) instead of twice. Each try already scans the whole list twice; the extra full scans were what used up a run's 40 minutes so the chats after it never got a turn.
+- **Chats a run did not reach are listed in the history.** When a run stops early (40 minute limit, stopped by you, TikTok not loading) the remaining chats show as `Not attempted: ...` (or `Run ended during this chat: ...` for the one in progress) instead of being left out, and they count as failed so the scheduled retry picks them up. They do not count toward the three-strikes auto-disable.
+- One attempt at one chat may take up to 10 minutes (was 6), since a full scan of a long list on a slow phone can take several minutes. The 45 second no-progress timeout is unchanged.
+
 ## [1.3.1] - 2026-11-29
 
 Fixes the sending problems found after testing 1.3.0, the drifting schedule and the release without an APK.

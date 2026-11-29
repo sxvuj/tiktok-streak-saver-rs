@@ -3,7 +3,7 @@
   "private": true,
   "description": "Tests for the TikTok page script on a fake DM page",
   "scripts": {
-    "test": "node automation.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js"
+    "test": "node automation.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js && node chatlist.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js"
   },
   "devDependencies": {
     "jsdom": "24.1.3"
