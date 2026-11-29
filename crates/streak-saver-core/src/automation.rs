@@ -237,6 +237,9 @@ pub struct RunStateMachine {
     cursor: usize,
     current_attempt: u32,
     deck: MessageDeck,
+    /// The message picked for the chat at `cursor`. Retries of that chat send the same text, so a
+    /// retry can never put a second random phrase next to the first one.
+    current_message: Option<String>,
     results: Vec<FriendMessageResult>,
     auto_disabled_ids: Vec<String>,
 }
@@ -252,6 +255,7 @@ impl RunStateMachine {
             cursor: 0,
             current_attempt: 1,
             deck,
+            current_message: None,
             results: Vec::new(),
             auto_disabled_ids: Vec::new(),
         }
@@ -274,13 +278,20 @@ impl RunStateMachine {
             return self.build_complete_action();
         };
 
-        let message = if self.config.randomize_messages {
-            self.deck
-                .next_message()
-                .map(ToString::to_string)
-                .unwrap_or_else(|| self.config.custom_message.clone())
-        } else {
-            self.config.custom_message.clone()
+        let message = match &self.current_message {
+            Some(picked) => picked.clone(),
+            None => {
+                let picked = if self.config.randomize_messages {
+                    self.deck
+                        .next_message()
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| self.config.custom_message.clone())
+                } else {
+                    self.config.custom_message.clone()
+                };
+                self.current_message = Some(picked.clone());
+                picked
+            }
         };
 
         let script = render_automation_script(&friend.username, &message, friend.is_group);
@@ -416,6 +427,7 @@ impl RunStateMachine {
     fn advance_cursor(&mut self) {
         self.cursor += 1;
         self.current_attempt = 1;
+        self.current_message = None;
     }
 
     fn build_complete_action(&self) -> AutomationAction {
@@ -576,6 +588,55 @@ mod tests {
     fn random_mode_without_a_pool_uses_the_built_in_phrases() {
         let msg = first_message(random_config(None), 3);
         assert!(crate::messages::RANDOMIZED_STREAK_MESSAGES.contains(&msg.as_str()));
+    }
+
+    fn inject_message(action: &AutomationAction) -> Option<String> {
+        match action {
+            AutomationAction::InjectScript { message, .. } => Some(message.clone()),
+            AutomationAction::Complete { .. } => None,
+        }
+    }
+
+    #[test]
+    fn retries_of_one_chat_send_the_same_random_message() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "alice", "Alice"),
+            FriendConfig::new_friend("f2", "bob", "Bob"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let pool: Vec<String> = (0..50).map(|i| format!("api {i}")).collect();
+        let config = AutomationConfig {
+            max_retries_per_friend: 2,
+            ..random_config(Some(pool))
+        };
+        let mut sm = RunStateMachine::new(plan, config, ts(10)).with_seeded_deck(7);
+        let first = inject_message(&sm.next_action());
+        let retry1 = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        let retry2 = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        assert_eq!(inject_message(&retry1), first);
+        assert_eq!(inject_message(&retry2), first);
+        // The next chat gets a fresh pick.
+        let next = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        assert!(
+            matches!(next, AutomationAction::InjectScript { ref target_name, .. } if target_name == "bob")
+        );
+        assert_ne!(inject_message(&next), None);
+    }
+
+    #[test]
+    fn a_successful_chat_does_not_reuse_its_message_for_the_next_one() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "alice", "Alice"),
+            FriendConfig::new_friend("f2", "bob", "Bob"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let pool: Vec<String> = (0..50).map(|i| format!("api {i}")).collect();
+        let mut sm =
+            RunStateMachine::new(plan, random_config(Some(pool)), ts(10)).with_seeded_deck(7);
+        let first = inject_message(&sm.next_action());
+        let second = inject_message(&sm.handle_callback("alice", true, "", ts(10), &mut friends));
+        assert!(first.is_some() && second.is_some());
+        assert_ne!(first, second);
     }
 
     #[test]

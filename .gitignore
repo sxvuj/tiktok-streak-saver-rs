@@ -10,3 +10,4 @@ android/local.properties
 # Signing keys must never be committed
 *.jks
 *.keystore
+node_modules/

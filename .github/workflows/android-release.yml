@@ -3,14 +3,23 @@ name: Android Build and Release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    # Both v1.3.1 and 1.3.1 count as release tags. A release created as "1.3.0" (no v) used to
+    # match nothing here, so no APK was ever built for it.
+    tags: ["v*", "[0-9]*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the APK to this existing release tag (e.g. v1.3.1). Leave empty for a test build."
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 env:
+  # The release this run publishes to: the pushed tag, or the tag typed in when running by hand.
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag || '' }}
   CARGO_TERM_COLOR: always
   # 16 KB ELF page alignment for Android 15/16. Set here as well as in .cargo/config.toml
   # because cargo-ndk can override per-target rustflags from config files.
@@ -33,6 +42,11 @@ jobs:
         run: cargo test --workspace
       - name: Replay rust-anything parity cases
         run: cargo run -p streak-saver-cli -- parity-verify --cases rust-anything/cases.jsonl
+      - name: Page script tests on a fake TikTok page
+        working-directory: scripts/js-test
+        run: |
+          npm install --no-audit --no-fund
+          npm test
 
   android-apk:
     needs: rust-gate
@@ -51,9 +65,9 @@ jobs:
           if [ "$VERSION" != "$CARGO_VERSION" ]; then
             echo "::error::versionName ($VERSION) and Cargo workspace version ($CARGO_VERSION) differ"; exit 1
           fi
-          # A release tag must match the app version, e.g. tag v1.0.0 for versionName 1.0.0.
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match app version v${VERSION}"; exit 1
+          # A release tag must match the app version: v1.0.0 or 1.0.0 for versionName 1.0.0.
+          if [ -n "${RELEASE_TAG}" ] && [ "${RELEASE_TAG}" != "v${VERSION}" ] && [ "${RELEASE_TAG}" != "${VERSION}" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not match app version ${VERSION}. Bump versionName and the Cargo version, or use tag v${VERSION}."; exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "App version: $VERSION"
@@ -123,7 +137,7 @@ jobs:
             ALIAS="$SECRET_KEY_ALIAS"
             KEY_PASS="$SECRET_KEY_PASSWORD"
             echo "Signing with the keystore from repository secrets."
-          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          elif [ -n "${RELEASE_TAG}" ]; then
             echo "::error::Release tags need the signing secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD. Run scripts/make-keystore.sh and add them under Settings > Secrets and variables > Actions."
             exit 1
           else
@@ -219,8 +233,9 @@ jobs:
           if-no-files-found: ignore
 
   publish-release:
-    # Only for version tags (v1.0.0, v1.1.1, ...): attaches the APK to the GitHub Releases page.
-    if: github.ref_type == 'tag'
+    # Version tags (v1.3.1 or 1.3.1), or a manual run with a release tag: attaches the APK to that
+    # release on the GitHub Releases page, creating the release if it does not exist yet.
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
     needs: android-apk
     runs-on: ubuntu-latest
     permissions:
@@ -247,6 +262,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           name: Streak Saver RS v${{ needs.android-apk.outputs.version }}
           body_path: release-notes.md
           files: |

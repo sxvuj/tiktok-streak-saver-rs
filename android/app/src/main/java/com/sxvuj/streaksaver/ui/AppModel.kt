@@ -314,7 +314,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 repo.updateSettings(edit)
-                if (rearm && repo.settings().scheduled && ui.session.valid) Scheduler.armFromSettings(app)
+                if (rearm && repo.settings().scheduled && ui.session.valid) Scheduler.rearmAfterSettingsChange(app)
             }
             refresh()
         }

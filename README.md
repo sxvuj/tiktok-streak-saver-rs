@@ -168,6 +168,10 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
+Creating the release on the GitHub website works too: choose **Create a new tag** with the version as its name (`vX.Y.Z`, or `X.Y.Z` without the v) on `main` *after* the version bump is merged. A tag on an older commit fails the version check, because that commit still has the old version number.
+
+**A release without an APK** (the build failed, or the tag was made before this rule existed): open **Actions > Android Build and Release > Run workflow**, pick `main`, type the release tag (for example `v1.3.1`) in *release_tag* and run it. The APK is built from `main` and attached to that release, as long as `main` has that version.
+
 The workflow checks that the tag matches the app version, builds and verifies the signed Release APK, and attaches `StreakSaver-RS-vX.Y.Z.apk` and its `.sha256` file to the GitHub Release. Every build also writes the signing certificate fingerprint and the APK checksum to the job summary. With the secrets configured, every build shows the same certificate fingerprint; without them, branch builds use a throwaway key and the fingerprint changes every time.
 
 ## Differences from the original app
@@ -177,7 +181,7 @@ The workflow checks that the tag matches the app version, builds and verifies th
 | Language | C# on .NET MAUI | Rust core with a Kotlin and Compose Android shell |
 | App id | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
 | App name | Streak Saver | Streak Saver RS |
-| Version | 2.2.0 | starts at 1.0.0 (now 1.3.0) |
+| Version | 2.2.0 | starts at 1.0.0 (now 1.3.1) |
 | Platforms | Android, experimental iOS | Android |
 | Update source | Jon2G releases | this repository's releases |
 
@@ -191,7 +195,7 @@ Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful
 
 **How to tell.** Builds from pull requests that use the repository secrets are signed with the permanent key, so installing such a build is a direct test. If it is blocked too, the certificate (or something tied to it) is the problem and a new signing key is worth trying. If it is not blocked, the cause was specific to that one release file.
 
-**What 1.2.0 changes, as hygiene only.** Google tells developers to use permissions only for their intended purpose. `USE_EXACT_ALARM` is reserved for alarm and calendar apps, so it is removed. The app now asks for `SCHEDULE_EXACT_ALARM` only, which you grant in Settings > Exact alarms. Without it runs can start a few minutes late, which does not matter for a 23 hour schedule. Release APKs are signed with the v2 and v3 schemes (v1 is not used at minSdk 24), and the encrypted dependency-metadata block is no longer embedded. None of this is a guaranteed fix. The app still uses a foreground service, a boot receiver and a WebView with JavaScript, because the job needs them.
+**What 1.2.0 changes, as hygiene only.** Google tells developers to use permissions only for their intended purpose. `USE_EXACT_ALARM` is reserved for alarm and calendar apps, so it is removed. The app now asks for `SCHEDULE_EXACT_ALARM` only, which you grant in Settings > Exact alarms. Without it Android may hold the alarm back and, on Android 12 and newer, may refuse to start the background run from it at all (the run is then listed as skipped), so allow it. Release APKs are signed with the v2 and v3 schemes (v1 is not used at minSdk 24), and the encrypted dependency-metadata block is no longer embedded. None of this is a guaranteed fix. The app still uses a foreground service, a boot receiver and a WebView with JavaScript, because the job needs them.
 
 **If it still happens:**
 

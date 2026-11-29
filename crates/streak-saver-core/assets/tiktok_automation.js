@@ -13,12 +13,43 @@
     var checkedUsernames = {};
     var newItemsFound = 0;
 
+    // ── Run token ────────────────────────────────────────────────────────────
+    // The app sets window.__streakToken right before injecting this script and clears or replaces
+    // it when it gives up on this attempt (timeout, stop, next chat). Every delayed step checks
+    // alive() first, so a script that was given up on stops instead of typing into whatever chat
+    // happens to be open. Two scripts typing into one box is what put two messages in one bubble.
+    var myToken = (typeof window.__streakToken === 'string') ? window.__streakToken : '';
+    var finished = false;
+
+    var alive = function () {
+        return !finished && (myToken === '' || window.__streakToken === myToken);
+    };
+
+    var later = function (fn, ms) {
+        setTimeout(function () {
+            if (alive()) fn();
+        }, ms);
+    };
+
     var log = function (msg) {
         if (typeof StreakApp == 'undefined') {
             console.log(msg);
             return;
         }
-        StreakApp.log(msg);
+        if (!alive()) return;
+        // logFor also tells the app this attempt is still making progress (its watchdog only
+        // fires after a stretch of silence, so long chat lists are not cut off).
+        if (myToken && typeof StreakApp.logFor === 'function') {
+            StreakApp.logFor(myToken, msg);
+        } else {
+            StreakApp.log(msg);
+        }
+    };
+
+    // Compares text the way it shows in the chat box: whitespace and zero-width characters do not
+    // count, because Draft.js renders line breaks as separate blocks.
+    var squash = function (text) {
+        return (text || '').replace(/[\s\u200B-\u200D\uFEFF]/g, '');
     };
 
     // ── Environment & Diagnostics ────────────────────────────────────────────
@@ -212,7 +243,7 @@
         // list recycles DOM nodes and jumping to scrollHeight skips conversations.
         container.scrollTop += container.clientHeight * 3;
         log('[SCROLL] Scrolling chat list (attempt ' + scrollAttempts + '/' + maxScrollAttempts + ', scrolling by ' + (container.clientHeight * 3) + 'px)...');
-        setTimeout(function () {
+        later(function () {
             chatItems = findChatItems();
             log('[SCROLL] After scroll: ' + chatItems.length + ' items, scrollTop: ' + container.scrollTop + ' (was ' + prevScrollTop + ')');
 
@@ -355,9 +386,7 @@
             return null;
         }
 
-        log('[DRAFT] Found React fiber key: ' + key.substring(0, 20) + '...');
-        var fiber = messageInput[key];
-        var current = fiber;
+        var current = messageInput[key];
         var depth = 0;
 
         while (current) {
@@ -373,123 +402,312 @@
         return null;
     };
 
-    var typeMessage = function (messageInput, callback) {
-        log('[TYPE] Starting typeMessage...');
+    var boxText = function (messageInput) {
+        return squash(messageInput ? messageInput.textContent : '');
+    };
 
-        var draftEditor = findDraftEditor(messageInput);
-
-        if (draftEditor) {
-            log('[TYPE] Using Draft.js _onPaste method');
-
-            draftEditor.focus();
-
-            setTimeout(function () {
-                var dataTransfer = new DataTransfer();
-                dataTransfer.setData('text/plain', message);
-
-                var pasteEvent = new ClipboardEvent('paste', {
-                    bubbles: true,
-                    cancelable: true,
-                    clipboardData: dataTransfer
-                });
-
-                try {
-                    draftEditor._onPaste(pasteEvent);
-                    log('[TYPE] _onPaste called successfully');
-                } catch (e) {
-                    log('[TYPE] _onPaste error: ' + e.message);
-                }
-
-                setTimeout(function () {
-                    var content = messageInput.textContent || '';
-                    log('[TYPE] Content after _onPaste: "' + content.substring(0, 50) + '" (len=' + content.length + ')');
-                    callback();
-                }, 300);
-            }, 200);
-        } else {
-            log('[TYPE] Draft.js not found, falling back to execCommand');
-
-            messageInput.click();
-            messageInput.focus();
-
-            setTimeout(function () {
-                var selection = window.getSelection();
-                var range = document.createRange();
-                range.selectNodeContents(messageInput);
-                range.collapse(false);
-                selection.removeAllRanges();
-                selection.addRange(range);
-
-                document.execCommand('insertText', false, message);
-                var content = messageInput.textContent || '';
-                log('[TYPE] Content after execCommand: "' + content.substring(0, 50) + '" (len=' + content.length + ')');
-
-                setTimeout(callback, 300);
-            }, 200);
+    // Replaces the whole content of the Draft.js editor through its own state, so nothing that was
+    // already in the box (a draft, half of an earlier attempt) can end up in front of the message.
+    var setViaEditorState = function (draftEditor, text) {
+        try {
+            var props = draftEditor && draftEditor.props;
+            var state = props && props.editorState;
+            if (!state || typeof props.onChange !== 'function') return false;
+            var EditorState = state.constructor;
+            var content = state.getCurrentContent();
+            var ContentState = content && content.constructor;
+            if (!EditorState || typeof EditorState.push !== 'function' ||
+                typeof EditorState.moveFocusToEnd !== 'function' ||
+                !ContentState || typeof ContentState.createFromText !== 'function') {
+                return false;
+            }
+            var next = EditorState.push(state, ContentState.createFromText(text), 'insert-characters');
+            props.onChange(EditorState.moveFocusToEnd(next));
+            return true;
+        } catch (e) {
+            log('[TYPE] Editor state update failed: ' + e.message);
+            return false;
         }
     };
 
-    var sendMessage = function (messageInput) {
-        var sendBtn = document.querySelector('[data-e2e*="send"]') ||
-            document.querySelector('[data-e2e*="Send"]') ||
-            document.querySelector('button[type="submit"]');
+    var selectAllIn = function (messageInput) {
+        messageInput.focus();
+        var selection = window.getSelection();
+        var range = document.createRange();
+        range.selectNodeContents(messageInput);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    };
 
-        if (sendBtn) {
-            log('[SEND] Found send button, clicking...');
-            sendBtn.dispatchEvent(new Event('click', { bubbles: true }));
+    var clearBox = function (messageInput, draftEditor, callback) {
+        if (boxText(messageInput) === '') {
+            callback(true);
             return;
         }
+        if (!setViaEditorState(draftEditor, '')) {
+            selectAllIn(messageInput);
+            document.execCommand('delete', false, null);
+        }
+        later(function () {
+            if (boxText(messageInput) === '') {
+                callback(true);
+                return;
+            }
+            // One more try the plain way.
+            selectAllIn(messageInput);
+            document.execCommand('delete', false, null);
+            later(function () {
+                callback(boxText(messageInput) === '');
+            }, 300);
+        }, 300);
+    };
 
-        log('[SEND] No send button found, pressing Enter...');
-        messageInput.dispatchEvent(new KeyboardEvent('keydown', {
-            key: 'Enter',
-            code: 'Enter',
-            keyCode: 13,
-            which: 13,
-            bubbles: true,
-            cancelable: true
-        }));
+    var pasteInto = function (messageInput, draftEditor) {
+        if (draftEditor && typeof draftEditor._onPaste === 'function') {
+            draftEditor.focus();
+            var dataTransfer = new DataTransfer();
+            dataTransfer.setData('text/plain', message);
+            try {
+                draftEditor._onPaste(new ClipboardEvent('paste', {
+                    bubbles: true,
+                    cancelable: true,
+                    clipboardData: dataTransfer
+                }));
+                return true;
+            } catch (e) {
+                log('[TYPE] _onPaste error: ' + e.message);
+            }
+        }
+        return false;
+    };
 
-        messageInput.dispatchEvent(new KeyboardEvent('keyup', {
-            key: 'Enter',
-            code: 'Enter',
-            keyCode: 13,
-            which: 13,
-            bubbles: true
-        }));
+    // Puts exactly `message` in the box and nothing else, then calls back with true. Calls back
+    // with false when the box could not be made to hold exactly the message; in that case the box
+    // is left empty when possible, so nothing half-typed gets sent later.
+    var typeMessage = function (messageInput, callback) {
+        var want = squash(message);
+        var draftEditor = findDraftEditor(messageInput);
+        var holdsMessage = function () {
+            return boxText(messageInput) === want;
+        };
+        var giveUp = function () {
+            clearBox(messageInput, draftEditor, function () {
+                callback(false);
+            });
+        };
+
+        if (setViaEditorState(draftEditor, message)) {
+            log('[TYPE] Set the message through the editor state');
+        }
+
+        later(function () {
+            if (holdsMessage()) {
+                callback(true);
+                return;
+            }
+            log('[TYPE] Box holds "' + (messageInput.textContent || '').substring(0, 60) + '", clearing and pasting');
+            clearBox(messageInput, draftEditor, function (cleared) {
+                if (!cleared) {
+                    log('[TYPE] Could not clear the message box');
+                    callback(false);
+                    return;
+                }
+                pasteInto(messageInput, draftEditor);
+                later(function () {
+                    if (holdsMessage()) {
+                        callback(true);
+                        return;
+                    }
+                    clearBox(messageInput, draftEditor, function (clearedAgain) {
+                        if (!clearedAgain) {
+                            callback(false);
+                            return;
+                        }
+                        log('[TYPE] Falling back to execCommand');
+                        messageInput.click();
+                        selectAllIn(messageInput);
+                        document.execCommand('insertText', false, message);
+                        later(function () {
+                            if (holdsMessage()) {
+                                callback(true);
+                            } else {
+                                log('[TYPE] Box holds "' + (messageInput.textContent || '').substring(0, 60) + '" instead of the message');
+                                giveUp();
+                            }
+                        }, 400);
+                    });
+                }, 400);
+            });
+        }, 400);
+    };
+
+    var findSendButton = function (messageInput) {
+        var exact = document.querySelector('[data-e2e="message-send"]');
+        if (exact) return exact;
+        // Look for a send control next to the box first, so an unrelated "send" elsewhere on the
+        // page is never clicked.
+        var scope = messageInput;
+        for (var i = 0; i < 6 && scope && scope !== document.body; i++) {
+            scope = scope.parentElement;
+            if (!scope) break;
+            var near = scope.querySelector('[data-e2e*="send"], [data-e2e*="Send"]');
+            if (near) return near;
+        }
+        return document.querySelector('[data-e2e*="send"]') ||
+            document.querySelector('[data-e2e*="Send"]') ||
+            document.querySelector('button[type="submit"]');
+    };
+
+    var pressEnter = function (messageInput) {
+        messageInput.focus();
+        var opts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+        messageInput.dispatchEvent(new KeyboardEvent('keydown', opts));
+        messageInput.dispatchEvent(new KeyboardEvent('keypress', opts));
+        messageInput.dispatchEvent(new KeyboardEvent('keyup', opts));
+    };
+
+    var clickSend = function (messageInput) {
+        var sendBtn = findSendButton(messageInput);
+        if (sendBtn) {
+            log('[SEND] Clicking send (' + (sendBtn.getAttribute('data-e2e') || sendBtn.tagName) + ')');
+            sendBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+            return true;
+        }
+        log('[SEND] No send button found, pressing Enter');
+        pressEnter(messageInput);
+        return false;
+    };
+
+    // Counts text nodes outside the box that read exactly like the message (the new bubble).
+    var countBubbles = function (messageInput) {
+        var want = squash(message);
+        if (!want || !document.body) return 0;
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+        var count = 0;
+        var node = walker.nextNode();
+        while (node) {
+            if (!messageInput.contains(node) && squash(node.nodeValue) === want) count++;
+            node = walker.nextNode();
+        }
+        return count;
+    };
+
+    // Sends what is in the box and reports success only once TikTok has taken the message: the
+    // box empties when a message is sent and keeps its text when it is not.
+    var sendAndVerify = function (messageInput, bubblesBefore) {
+        var usedButton = clickSend(messageInput);
+        var checks = 0;
+
+        var waitForEmptyBox = function (onEmpty, onStillFull, maxChecks) {
+            var poll = function () {
+                checks++;
+                if (boxText(messageInput) === '') {
+                    onEmpty();
+                } else if (checks >= maxChecks) {
+                    onStillFull();
+                } else {
+                    later(poll, 500);
+                }
+            };
+            later(poll, 500);
+        };
+
+        var confirmBubble = function () {
+            var tries = 0;
+            var look = function () {
+                tries++;
+                if (countBubbles(messageInput) > bubblesBefore) {
+                    log('[VERIFY] Message box emptied and the new bubble is on the page');
+                    reportSuccess();
+                } else if (tries >= 10) {
+                    log('[VERIFY] Message box emptied; the bubble text was not found but TikTok took the message');
+                    reportSuccess();
+                } else {
+                    later(look, 500);
+                }
+            };
+            look();
+        };
+
+        var notSent = function () {
+            log('[VERIFY] Message is still in the box, TikTok did not send it');
+            var draftEditor = findDraftEditor(messageInput);
+            clearBox(messageInput, draftEditor, function () {
+                reportError('TikTok did not send the message');
+            });
+        };
+
+        waitForEmptyBox(confirmBubble, function () {
+            if (!usedButton) {
+                notSent();
+                return;
+            }
+            log('[SEND] Box still full after clicking send, pressing Enter');
+            checks = 0;
+            pressEnter(messageInput);
+            waitForEmptyBox(confirmBubble, notSent, 8);
+        }, 8);
     };
 
     // ── Result Reporting ─────────────────────────────────────────────────────
 
-    var reportSuccess = function () {
-        log('[RESULT] SUCCESS — Message sent to ' + userName);
-        if (typeof StreakApp !== 'undefined') {
-            StreakApp.onMessageSent(userName, true, '');
+    var report = function (success, errorMessage) {
+        if (!alive()) return;
+        log(success ? '[RESULT] SUCCESS — Message sent to ' + userName : '[RESULT] FAIL — ' + errorMessage);
+        finished = true;
+        if (typeof StreakApp === 'undefined') return;
+        if (myToken && typeof StreakApp.result === 'function') {
+            StreakApp.result(myToken, userName, success, success ? '' : errorMessage);
+        } else {
+            StreakApp.onMessageSent(userName, success, success ? '' : errorMessage);
         }
     };
 
+    var reportSuccess = function () {
+        report(true, '');
+    };
+
     var reportError = function (errorMessage) {
-        log('[RESULT] FAIL — ' + errorMessage);
-        if (typeof StreakApp !== 'undefined') {
-            StreakApp.onMessageSent(userName, false, errorMessage);
-        }
+        report(false, errorMessage);
     };
 
     // ── Chat Processing ──────────────────────────────────────────────────────
 
-    var sendMessageViaButton = function () {
-        var messageInput = findMessageInput();
-
-        if (messageInput) {
-            log('[CHAT] Found message input, typing...');
-            typeMessage(messageInput, function () {
-                sendMessage(messageInput);
-                setTimeout(reportSuccess, 1000);
-            });
-        } else {
-            log('[CHAT] Message input NOT found on page');
-            reportError('Message input not found');
+    // Checks that the open chat really is the target before anything is typed, so a slow or missed
+    // click never sends the message to the wrong person.
+    var confirmTargetOpen = function (onConfirmed, triesLeft) {
+        var name = isGroup ? findCurrentChatName() : findCurrentChatUsername();
+        if (name && isTargetUser(name)) {
+            onConfirmed();
+            return;
         }
+        if (triesLeft <= 0) {
+            reportError('Could not open the chat (open chat: ' + (name ? '"' + name.substring(0, 40) + '"' : 'none') + ')');
+            return;
+        }
+        later(function () {
+            confirmTargetOpen(onConfirmed, triesLeft - 1);
+        }, 500);
+    };
+
+    var sendMessageViaButton = function () {
+        confirmTargetOpen(function () {
+            var messageInput = findMessageInput();
+            if (!messageInput) {
+                log('[CHAT] Message input NOT found on page');
+                reportError('Message input not found');
+                return;
+            }
+            var bubblesBefore = countBubbles(messageInput);
+            log('[CHAT] Found message input, typing...');
+            typeMessage(messageInput, function (ok) {
+                if (!ok) {
+                    reportError('Could not type the message');
+                    return;
+                }
+                sendAndVerify(messageInput, bubblesBefore);
+            });
+        }, 10);
     };
 
     var searchForUserInCurrentChat = function () {
@@ -536,7 +754,7 @@
             if (itemLinks.length > 0) {
                 log('[CHAT] Item ' + (chatIndex + 1) + ' has profile link, skipping DM...');
                 chatIndex++;
-                setTimeout(checkNextChat, 10);
+                later(checkNextChat, 10);
                 return;
             }
         } else {
@@ -548,14 +766,14 @@
                     var inlineUsername = match[1].toLowerCase().trim();
                     if (checkedUsernames[inlineUsername]) {
                         chatIndex++;
-                        setTimeout(checkNextChat, 10);
+                        later(checkNextChat, 10);
                         return;
                     }
                     if (isTargetUser(match[1])) {
                         log('[CHAT] MATCH — Found @' + match[1] + ' in item ' + (chatIndex + 1) + ' (pre-click)');
                         chatItem.click();
                         found = true;
-                        setTimeout(sendMessageViaButton, 1500);
+                        later(sendMessageViaButton, 1500);
                         return;
                     }
                     break;
@@ -566,7 +784,7 @@
         log('[CHAT] Clicking item ' + (chatIndex + 1) + '/' + chatItems.length);
         chatItem.click();
 
-        setTimeout(function () {
+        later(function () {
             var currentName;
             if (isGroup) {
                 // Group mode: get header text, skip DMs (which have profile links)
@@ -630,12 +848,12 @@
             if (preCheckName && isTargetUser(preCheckName)) {
                 log('[INIT] Target ' + (isGroup ? 'group' : 'chat') + ' already open: ' + preCheckName);
                 found = true;
-                setTimeout(sendMessageViaButton, 500);
+                later(sendMessageViaButton, 500);
                 return;
             }
 
             log('[INIT] Waiting 4s for page stabilization...');
-            setTimeout(function () {
+            later(function () {
                 // ── Checkpoint: 4 seconds ──
                 log('[CHECKPOINT-4S] Checking for chat items (attempt 1)...');
                 chatItems = findChatItems();
@@ -652,7 +870,7 @@
                 dumpFullDiagnostics();
                 log('[CHECKPOINT-4S] Scheduling retry in 6 more seconds...');
 
-                setTimeout(function () {
+                later(function () {
                     // ── Checkpoint: 10 seconds total ──
                     log('[CHECKPOINT-10S] Checking for chat items (attempt 2 after 10s total)...');
                     chatItems = findChatItems();
