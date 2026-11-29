@@ -16,6 +16,50 @@ object Scheduler {
     private const val RESTART_DELAY_MS = 90_000L
     private const val FIRST_RUN_DELAY_MS = 60_000L
     private const val DEFAULT_DELAY_MS = 23L * 60L * 60L * 1000L
+    private const val HOUR_MS = 60L * 60L * 1000L
+
+    /** A slot closer than this is treated as already gone, like the fixed-time rule in the core. */
+    private const val MIN_LEAD_MS = 60_000L
+
+    /** An hourly retry that would land this close to the normal slot is dropped; the slot runs instead. */
+    private const val RETRY_MERGE_MS = 10L * 60L * 1000L
+
+    private const val PREFS = "schedule"
+    private const val KEY_SLOT = "slot_ms"
+
+    /**
+     * The normal run slot, kept apart from the alarm itself. An hourly retry moves the alarm but
+     * not the slot, and the next interval run is counted from the slot instead of from whenever a
+     * run happened to finish, so the schedule no longer slides later every day.
+     */
+    private fun slotMs(context: Context): Long =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_SLOT, 0L)
+
+    private fun setSlotMs(context: Context, value: Long) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_SLOT, value).apply()
+    }
+
+    /**
+     * Next interval slot after [now]: [slot] plus as many whole intervals as needed. Without a
+     * previous slot it is one interval from now.
+     */
+    internal fun nextIntervalSlot(slot: Long, intervalMs: Long, now: Long): Long {
+        if (intervalMs <= 0L) return now + DEFAULT_DELAY_MS
+        if (slot <= 0L) return now + intervalMs
+        if (slot > now + MIN_LEAD_MS) return slot
+        val missed = (now + MIN_LEAD_MS - slot) / intervalMs + 1
+        return slot + missed * intervalMs
+    }
+
+    /** When the next normal (non-retry) run is due, without arming anything. */
+    private fun nextNormalSlot(context: Context, now: Long): Long {
+        val repo = StreakRepo(context)
+        val settings = repo.settings()
+        if (settings.useFixedTime) return now + (repo.normalDelayMs() ?: DEFAULT_DELAY_MS)
+        val intervalMs = settings.intervalHours.coerceIn(1, 23) * HOUR_MS
+        return nextIntervalSlot(slotMs(context), intervalMs, now)
+    }
 
     private fun alarmIntent(context: Context, flags: Int): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
@@ -57,20 +101,43 @@ object Scheduler {
             pi.cancel()
         }
         StreakRepo(app).setNextRun(0L)
+        setSlotMs(app, 0L)
     }
 
-    /** Arms the next run from the saved schedule (interval or fixed local time). Returns the trigger time. */
+    /**
+     * Arms the next normal run (interval or fixed local time). Interval runs keep their rhythm:
+     * the next slot is the previous slot plus the interval, not "now" plus the interval.
+     * Returns the trigger time.
+     */
     fun armFromSettings(context: Context): Long {
-        val repo = StreakRepo(context)
-        val delay = repo.normalDelayMs() ?: DEFAULT_DELAY_MS
-        val at = System.currentTimeMillis() + delay
+        val at = nextNormalSlot(context, System.currentTimeMillis())
+        setSlotMs(context, at)
         armAt(context, at)
         return at
     }
 
-    /** Arms a run in [delayMs] (hourly retries). */
-    fun armIn(context: Context, delayMs: Long) {
-        armAt(context, System.currentTimeMillis() + delayMs)
+    /**
+     * The schedule settings changed: start the rhythm again from now (or from the new fixed time)
+     * instead of from the old slot.
+     */
+    fun rearmAfterSettingsChange(context: Context): Long {
+        setSlotMs(context, 0L)
+        return armFromSettings(context)
+    }
+
+    /**
+     * Arms an hourly retry in [delayMs] without giving up the normal slot. When the retry would
+     * come at about the same time as the normal run, or after it, only the normal run is armed
+     * (it retries every chat that still needs a message anyway). Returns the trigger time.
+     */
+    fun armRetry(context: Context, delayMs: Long): Long {
+        val now = System.currentTimeMillis()
+        val slot = nextNormalSlot(context, now)
+        setSlotMs(context, slot)
+        val retryAt = now + delayMs
+        val at = if (retryAt < slot - RETRY_MERGE_MS) retryAt else slot
+        armAt(context, at)
+        return at
     }
 
     /**
@@ -79,8 +146,10 @@ object Scheduler {
      * message (chats that were messaged recently are skipped by the run itself).
      */
     fun armFirstRun(context: Context): Long {
+        setSlotMs(context, 0L)
         if (StreakRepo(context).settings().useFixedTime) return armFromSettings(context)
         val at = System.currentTimeMillis() + FIRST_RUN_DELAY_MS
+        setSlotMs(context, at)
         armAt(context, at)
         return at
     }
@@ -98,9 +167,15 @@ object Scheduler {
         val now = System.currentTimeMillis()
         when {
             stored <= 0L -> armFirstRun(context)
-            recompute && settings.useFixedTime -> armFromSettings(context)
+            recompute && settings.useFixedTime -> rearmAfterSettingsChange(context)
             stored > now -> armAt(context, stored)
-            else -> armAt(context, now + RESTART_DELAY_MS)
+            else -> {
+                // The slot was missed (phone off, app force-stopped). The catch-up run becomes the
+                // new slot, so the next regular run is a full interval after it.
+                val at = now + RESTART_DELAY_MS
+                setSlotMs(context, at)
+                armAt(context, at)
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 
 use crate::automation::{
-    build_run_plan_windowed, AutomationAction, AutomationConfig, RunStateMachine,
+    build_run_plan_windowed_minutes, AutomationAction, AutomationConfig, RunStateMachine,
 };
 use crate::error::Result;
 use crate::models::{FriendConfig, RunSummary};
@@ -39,12 +39,12 @@ impl RunSession {
         } else {
             Some(targeted_ids)
         };
-        let plan = build_run_plan_windowed(
+        let plan = build_run_plan_windowed_minutes(
             &friends,
             ids,
             settings.chat_priority,
             now,
-            settings.skip_window_hours(),
+            settings.skip_window_minutes(),
         );
         let mut machine = RunStateMachine::new(plan, AutomationConfig::from(&settings), now);
         let first = machine.next_action();

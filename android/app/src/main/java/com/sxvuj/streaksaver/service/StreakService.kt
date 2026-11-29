@@ -46,8 +46,21 @@ class StreakService : Service() {
         const val EXTRA_MANUAL = "manual"
         private const val MESSAGES_URL = "https://www.tiktok.com/messages?lang=en"
         private const val PAGE_TIMEOUT_MS = 60_000L
-        private const val SEND_TIMEOUT_MS = 90_000L
-        private const val RUN_DEADLINE_MS = 25L * 60L * 1000L
+
+        /**
+         * The page script reports progress (every chat it opens, every scroll) through
+         * `StreakApp.logFor`. An attempt only times out after this long without any progress, so a
+         * friend far down a long chat list is not cut off while the script is still scanning.
+         */
+        private const val SILENCE_TIMEOUT_MS = 45_000L
+
+        /** Hard limit for one attempt at one chat, even while the script keeps reporting progress. */
+        private const val ATTEMPT_LIMIT_MS = 6L * 60L * 1000L
+
+        /** Pause between chats (and before a retry), as in the original app, so TikTok settles. */
+        private const val BETWEEN_CHATS_MS = 3_000L
+
+        private const val RUN_DEADLINE_MS = 40L * 60L * 1000L
 
         /** Starts a run. [manual] runs report "nothing to send"; scheduled runs stay quiet about it. */
         fun start(context: Context, targetIds: List<String> = emptyList(), manual: Boolean = false) {
@@ -73,15 +86,30 @@ class StreakService : Service() {
     private var userStopped = false
     private var pageHandled = false
     private var generation = 0
-    private var firstStep: Step.Inject? = null
+    private var pendingStep: Step.Inject? = null
     private var awaiting: Step.Inject? = null
+    private var firstPageLoaded = false
 
-    private val sendWatchdog = Runnable { onSendTimeout() }
+    /**
+     * Token of the script that is allowed to report right now. Every injection gets a new one and
+     * the page script stops itself as soon as `window.__streakToken` no longer matches it, so a
+     * script that timed out can never type into the next chat or answer for it.
+     */
+    private var activeToken: String? = null
+    private var tokenCounter = 0
+
+    private val silenceWatchdog = Runnable { onAttemptTimeout("Timed out waiting for TikTok") }
+    private val attemptLimit = Runnable { onAttemptTimeout("TikTok took too long to find this chat") }
     private val pageWatchdog = Runnable {
-        if (runActive && !pageHandled) abort("TikTok did not load in time.", retryReason = "send_error")
+        if (!runActive || pageHandled) return@Runnable
+        if (firstPageLoaded) {
+            finishRun(note = "TikTok stopped loading.")
+        } else {
+            abort("TikTok did not load in time.", retryReason = "send_error")
+        }
     }
     private val deadline = Runnable {
-        if (runActive) finishRun(note = "Stopped after 25 minutes.")
+        if (runActive) finishRun(note = "Stopped after 40 minutes.")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -133,8 +161,10 @@ class StreakService : Service() {
         sessionOpen = false
         userStopped = false
         pageHandled = false
-        firstStep = null
+        firstPageLoaded = false
+        pendingStep = null
         awaiting = null
+        activeToken = null
         generation++
         RunStatus.state.value = RunStatus.State(running = true, current = "Getting ready…")
         acquireWakeLock()
@@ -163,7 +193,7 @@ class StreakService : Service() {
         when (val step = Step.from(data)) {
             is Step.Done -> finishRun()
             is Step.Inject -> {
-                firstStep = step
+                pendingStep = step
                 openMessagesPage()
             }
         }
@@ -194,12 +224,17 @@ class StreakService : Service() {
                 when {
                     address.contains("/login") -> {
                         repo.updateSession(valid = false)
-                        abort("TikTok login expired. Open the app and log in again.", retryReason = null)
+                        val message = "TikTok login expired. Open the app and log in again."
+                        // Mid-run (a reload after a failed chat) the chats sent so far are kept.
+                        if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = null)
                     }
                     address.contains("tiktok.com/messages") -> {
                         pageHandled = true
+                        firstPageLoaded = true
                         main.removeCallbacks(pageWatchdog)
-                        firstStep?.let { inject(it) }
+                        val step = pendingStep
+                        pendingStep = null
+                        step?.let { inject(it) }
                     }
                 }
             }
@@ -207,7 +242,8 @@ class StreakService : Service() {
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 if (!runActive || pageHandled || gen != generation) return
                 if (request?.isForMainFrame == true) {
-                    abort("TikTok could not be loaded (${error?.description ?: "network error"}).", retryReason = "send_error")
+                    val message = "TikTok could not be loaded (${error?.description ?: "network error"})."
+                    if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = "send_error")
                 }
             }
         }
@@ -217,22 +253,63 @@ class StreakService : Service() {
     }
 
     private fun inject(step: Step.Inject) {
+        if (!runActive) return
+        val token = "g${generation}_${++tokenCounter}"
+        activeToken = token
         awaiting = step
         RunStatus.state.value = RunStatus.State(running = true, index = step.index, total = step.total, current = step.target)
         Notifications.updateRunProgress(this, "${step.index}/${step.total} · ${step.target}", step.index - 1, step.total)
-        webView?.evaluateJavascript(step.script, null)
-        main.removeCallbacks(sendWatchdog)
-        main.postDelayed(sendWatchdog, SEND_TIMEOUT_MS)
+        // The token is set in the same evaluation as the script, so the script reads its own token.
+        webView?.evaluateJavascript("window.__streakToken='$token';\n${step.script}", null)
+        main.removeCallbacks(silenceWatchdog)
+        main.removeCallbacks(attemptLimit)
+        main.postDelayed(silenceWatchdog, SILENCE_TIMEOUT_MS)
+        main.postDelayed(attemptLimit, ATTEMPT_LIMIT_MS)
     }
 
-    private fun onSendTimeout() {
+    /** Tells the page script of the current attempt to stop and forgets its token. */
+    private fun cancelActiveScript() {
+        activeToken = null
+        main.removeCallbacks(silenceWatchdog)
+        main.removeCallbacks(attemptLimit)
+        webView?.evaluateJavascript("window.__streakToken=null;", null)
+    }
+
+    /**
+     * The script is about to press send. From here a timeout must not count as a failure and
+     * trigger a retry, because the message may already be on its way; only the silence watchdog
+     * stays armed (the script keeps reporting while it checks the result).
+     */
+    private fun onSending(token: String) {
+        if (!runActive || token != activeToken) return
+        main.removeCallbacks(attemptLimit)
+    }
+
+    private fun onProgress(token: String) {
+        if (!runActive || token != activeToken) return
+        main.removeCallbacks(silenceWatchdog)
+        main.postDelayed(silenceWatchdog, SILENCE_TIMEOUT_MS)
+    }
+
+    private fun onAttemptTimeout(error: String) {
         val step = awaiting ?: return
-        if (runActive) handleCallback(step.target, success = false, error = "Timed out waiting for TikTok")
+        if (!runActive || activeToken == null) return
+        cancelActiveScript()
+        handleCallback(step.target, success = false, error = error)
+    }
+
+    private fun onScriptResult(token: String, user: String, success: Boolean, error: String) {
+        if (!runActive || token != activeToken) {
+            Log.d(TAG, "Ignoring a result from an old script ($user)")
+            return
+        }
+        cancelActiveScript()
+        handleCallback(user, success, error)
     }
 
     private fun handleCallback(user: String, success: Boolean, error: String) {
-        main.removeCallbacks(sendWatchdog)
         if (!runActive || !sessionOpen) return
+        awaiting = null
         val reply = Reply.parse(RustCore.runCallbackJson(user, success, error))
         val data = reply.obj
         if (!reply.ok || data == null) {
@@ -241,9 +318,27 @@ class StreakService : Service() {
             return
         }
         when (val step = Step.from(data)) {
-            is Step.Inject -> inject(step)
+            is Step.Inject -> {
+                // After a failure the chat list may be scrolled to the bottom or stuck on the wrong
+                // chat. A fresh page puts every chat back in view for the next attempt.
+                val reload = !success
+                val gen = generation
+                main.postDelayed({
+                    if (!runActive || gen != generation) return@postDelayed
+                    if (reload) reloadThenInject(step) else inject(step)
+                }, BETWEEN_CHATS_MS)
+            }
             is Step.Done -> finishRun()
         }
+    }
+
+    private fun reloadThenInject(step: Step.Inject) {
+        val view = webView ?: return inject(step)
+        pendingStep = step
+        pageHandled = false
+        main.removeCallbacks(pageWatchdog)
+        main.postDelayed(pageWatchdog, PAGE_TIMEOUT_MS)
+        view.loadUrl(MESSAGES_URL)
     }
 
     /** Ends the run normally: saves history, plans the next run, tells the user, shuts down. */
@@ -262,8 +357,8 @@ class StreakService : Service() {
             if (failed > 0 && !userStopped) {
                 val delay = repo.retryDelayMs("send_error")
                 if (delay != null) {
-                    Scheduler.armIn(this, delay)
-                    retryNote = " Retrying failed chats in 1 hour."
+                    val at = Scheduler.armRetry(this, delay)
+                    retryNote = " Retrying failed chats at ${clock(at)}."
                 } else {
                     Scheduler.armFromSettings(this)
                 }
@@ -303,8 +398,8 @@ class StreakService : Service() {
         if (retryReason != null && repo.settings().scheduled) {
             val delay = repo.retryDelayMs(retryReason)
             if (delay != null) {
-                Scheduler.armIn(this, delay)
-                tail = " Trying again in 1 hour."
+                val at = Scheduler.armRetry(this, delay)
+                tail = " Trying again at ${clock(at)}."
             } else {
                 Scheduler.armFromSettings(this)
                 tail = " Next try at the usual time."
@@ -315,8 +410,10 @@ class StreakService : Service() {
     }
 
     private fun cleanup(stopService: Boolean = true) {
-        main.removeCallbacks(sendWatchdog)
+        main.removeCallbacks(silenceWatchdog)
+        main.removeCallbacks(attemptLimit)
         main.removeCallbacks(pageWatchdog)
+        activeToken = null
         main.removeCallbacks(deadline)
         generation++
         webView?.let { view ->
@@ -357,13 +454,40 @@ class StreakService : Service() {
             Log.d("StreakJS", msg)
         }
 
+        /** A log line from the script holding [token]; also counts as progress for the watchdog. */
         @JavascriptInterface
-        fun onMessageSent(userName: String, success: Boolean, errorMessage: String) {
+        fun logFor(token: String, msg: String) {
+            Log.d("StreakJS", msg)
+            main.post { if (gen == generation) onProgress(token) }
+        }
+
+        /** The script holding [token] is pressing send. */
+        @JavascriptInterface
+        fun sending(token: String) {
+            main.post { if (gen == generation) onSending(token) }
+        }
+
+        /** The final answer of the script holding [token]. Answers from older scripts are dropped. */
+        @JavascriptInterface
+        fun result(token: String, userName: String, success: Boolean, errorMessage: String) {
             main.post {
-                if (gen == generation) handleCallback(userName, success, errorMessage)
+                if (gen == generation) onScriptResult(token, userName, success, errorMessage)
             }
         }
+
+        /**
+         * The callback of the v2.2.0 script, which has no token. Every script this app injects now
+         * answers through [result]; anything still calling this is a stale script and is ignored,
+         * because acting on it is what used to fail the following chats.
+         */
+        @JavascriptInterface
+        fun onMessageSent(userName: String, success: Boolean, errorMessage: String) {
+            Log.w(TAG, "Ignoring a callback without a token ($userName)")
+        }
     }
+
+    private fun clock(epochMs: Long): String =
+        android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(epochMs))
 
     private fun hasNetwork(): Boolean {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

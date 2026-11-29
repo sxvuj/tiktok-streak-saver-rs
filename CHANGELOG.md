@@ -3,6 +3,32 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-11-29
+
+Fixes the sending problems found after testing 1.3.0, the drifting schedule and the release without an APK.
+
+### Fixed
+- **Two messages in one bubble.** 1.1 added a 90 second limit per chat that the original app never had. A friend far down the chat list takes longer than that to find, so the app gave up and injected a new script while the old one was still scanning. Both then typed into the same chat box, and with random messages each one typed a different phrase. Now:
+  - every script gets a token and stops itself the moment the app moves on, so only one script can ever type;
+  - the box is filled with exactly the message (through the editor's own state) instead of pasting onto whatever was already there, and it is checked before sending;
+  - a retry of the same chat sends the same message instead of drawing a new random one.
+- **Chats failing one after another with "Max retries exceeded for unmatched callback target".** That was the late answer of the timed-out script arriving while the app was on the next chat and being counted against it. Answers from old scripts are now ignored.
+- **"Timed out waiting for TikTok" on long chat lists.** The limit now only runs out after 45 seconds without any progress from the script (each chat it opens counts), with a 6 minute ceiling per attempt.
+- **History saying a message was sent when it was not.** The script reported success one second after clicking send, without looking. It now reports success only when TikTok took the message (the box empties), and also looks for the new bubble. If the send button does nothing it presses Enter, and if that does nothing either it reports "TikTok did not send the message" and empties the box so the text cannot stick to a later message.
+- **Messages could go to the wrong chat** if a click opened another conversation. The open chat is now checked against the target before anything is typed.
+- After a failed chat the TikTok page is reloaded before the next one, so a list scrolled to the bottom no longer makes the following friends "not found". The app also waits 3 seconds between chats like the original.
+- **Schedule moving later every day.** Interval runs were counted from when the previous run *finished* (and a 1 hour retry replaced the normal slot), so each run pushed the next one later. The next run is now the previous slot plus the interval, and a retry no longer moves the normal slot; a retry that would land near the normal run is merged into it. Changing the schedule settings starts the rhythm fresh.
+- A chat that only got its message on an hourly retry is no longer skipped at the next regular run. The "already messaged" window for interval schedules is now half the interval (11.5 hours for 23), down from the interval minus one hour, which with the new fixed rhythm would have skipped such chats until the run after (about 45 hours). A missed slot (phone off) makes the catch-up run the new slot.
+- A script error (for example a group name with an apostrophe) ends the attempt with "Script error" right away instead of going silent until the timeout.
+- If a click sent the message but the box empties slowly, the script no longer presses Enter and sends a second copy.
+- Once the script presses send, the per-attempt time limit is lifted, so a slow confirmation can no longer be counted as a failure and sent again on the retry.
+- If TikTok stops loading or logs out in the middle of a run, the chats already sent are kept in one history entry instead of the run being listed as skipped.
+- The notification now says the actual time of a retry instead of "in 1 hour".
+- **Release without an APK.** The workflow only built releases for tags starting with `v`; the 1.3.0 release was tagged `1.3.0`. Tags with or without the `v` now both build, and a manual run can attach an APK to an existing release (see README, "Releasing").
+
+### Changed
+- A run may take up to 40 minutes (was 25) before it stops itself.
+
 ## [1.3.0] - 2026-11-28
 
 Rounded text, real motion, and a dynamic color (Material You) option.

@@ -139,8 +139,6 @@ pub fn build_run_plan(
 
 /// Like [`build_run_plan`], but a chat is skipped when it received a message within the last
 /// `skip_window_hours` hours instead of "on the same UTC calendar day".
-///
-/// This is what the Android service uses; see `AppSettings::skip_window_hours` for why.
 pub fn build_run_plan_windowed(
     friends: &[FriendConfig],
     targeted_ids: Option<&[String]>,
@@ -148,8 +146,26 @@ pub fn build_run_plan_windowed(
     now: DateTime<Utc>,
     skip_window_hours: i64,
 ) -> RunPlan {
+    build_run_plan_windowed_minutes(
+        friends,
+        targeted_ids,
+        priority,
+        now,
+        skip_window_hours.saturating_mul(60),
+    )
+}
+
+/// Like [`build_run_plan_windowed`], with the window in minutes. This is what the Android service
+/// uses; see `AppSettings::skip_window_minutes` for why.
+pub fn build_run_plan_windowed_minutes(
+    friends: &[FriendConfig],
+    targeted_ids: Option<&[String]>,
+    priority: ChatPriority,
+    now: DateTime<Utc>,
+    skip_window_minutes: i64,
+) -> RunPlan {
     build_run_plan_with(friends, targeted_ids, priority, |f| {
-        f.was_sent_within(now, skip_window_hours)
+        f.was_sent_within_minutes(now, skip_window_minutes)
     })
 }
 
@@ -237,6 +253,9 @@ pub struct RunStateMachine {
     cursor: usize,
     current_attempt: u32,
     deck: MessageDeck,
+    /// The message picked for the chat at `cursor`. Retries of that chat send the same text, so a
+    /// retry can never put a second random phrase next to the first one.
+    current_message: Option<String>,
     results: Vec<FriendMessageResult>,
     auto_disabled_ids: Vec<String>,
 }
@@ -252,6 +271,7 @@ impl RunStateMachine {
             cursor: 0,
             current_attempt: 1,
             deck,
+            current_message: None,
             results: Vec::new(),
             auto_disabled_ids: Vec::new(),
         }
@@ -274,13 +294,20 @@ impl RunStateMachine {
             return self.build_complete_action();
         };
 
-        let message = if self.config.randomize_messages {
-            self.deck
-                .next_message()
-                .map(ToString::to_string)
-                .unwrap_or_else(|| self.config.custom_message.clone())
-        } else {
-            self.config.custom_message.clone()
+        let message = match &self.current_message {
+            Some(picked) => picked.clone(),
+            None => {
+                let picked = if self.config.randomize_messages {
+                    self.deck
+                        .next_message()
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| self.config.custom_message.clone())
+                } else {
+                    self.config.custom_message.clone()
+                };
+                self.current_message = Some(picked.clone());
+                picked
+            }
         };
 
         let script = render_automation_script(&friend.username, &message, friend.is_group);
@@ -416,6 +443,7 @@ impl RunStateMachine {
     fn advance_cursor(&mut self) {
         self.cursor += 1;
         self.current_attempt = 1;
+        self.current_message = None;
     }
 
     fn build_complete_action(&self) -> AutomationAction {
@@ -502,6 +530,53 @@ mod tests {
     }
 
     #[test]
+    fn a_chat_sent_on_a_late_retry_is_not_skipped_at_the_next_slot() {
+        // Daily 23 h rhythm: slot at 06:00, the chat only got through on the 3rd hourly retry.
+        let settings = AppSettings::default();
+        let slot = ts(6);
+        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
+        friend.last_message_sent = Some(slot + chrono::Duration::minutes(3 * 60 + 25));
+        let friends = vec![friend];
+        let next_slot = slot + chrono::Duration::hours(23);
+        let plan = build_run_plan_windowed_minutes(
+            &friends,
+            None,
+            ChatPriority::Mixed,
+            next_slot,
+            settings.skip_window_minutes(),
+        );
+        assert_eq!(plan.targets.len(), 1);
+        // ...but an hourly retry right after a send still skips it.
+        let retry = slot + chrono::Duration::hours(4) + chrono::Duration::minutes(30);
+        let plan = build_run_plan_windowed_minutes(
+            &friends,
+            None,
+            ChatPriority::Mixed,
+            retry,
+            settings.skip_window_minutes(),
+        );
+        assert!(plan.targets.is_empty());
+    }
+
+    #[test]
+    fn hourly_interval_does_not_skip_every_other_run() {
+        let settings = AppSettings {
+            interval_hours: 1,
+            ..AppSettings::default()
+        };
+        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
+        friend.last_message_sent = Some(ts(6) + chrono::Duration::minutes(2));
+        let plan = build_run_plan_windowed_minutes(
+            &[friend],
+            None,
+            ChatPriority::Mixed,
+            ts(7),
+            settings.skip_window_minutes(),
+        );
+        assert_eq!(plan.targets.len(), 1);
+    }
+
+    #[test]
     fn auto_disables_friend_only_on_third_consecutive_not_found() {
         let mut friends = vec![FriendConfig {
             consecutive_failures: 2,
@@ -576,6 +651,55 @@ mod tests {
     fn random_mode_without_a_pool_uses_the_built_in_phrases() {
         let msg = first_message(random_config(None), 3);
         assert!(crate::messages::RANDOMIZED_STREAK_MESSAGES.contains(&msg.as_str()));
+    }
+
+    fn inject_message(action: &AutomationAction) -> Option<String> {
+        match action {
+            AutomationAction::InjectScript { message, .. } => Some(message.clone()),
+            AutomationAction::Complete { .. } => None,
+        }
+    }
+
+    #[test]
+    fn retries_of_one_chat_send_the_same_random_message() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "alice", "Alice"),
+            FriendConfig::new_friend("f2", "bob", "Bob"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let pool: Vec<String> = (0..50).map(|i| format!("api {i}")).collect();
+        let config = AutomationConfig {
+            max_retries_per_friend: 2,
+            ..random_config(Some(pool))
+        };
+        let mut sm = RunStateMachine::new(plan, config, ts(10)).with_seeded_deck(7);
+        let first = inject_message(&sm.next_action());
+        let retry1 = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        let retry2 = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        assert_eq!(inject_message(&retry1), first);
+        assert_eq!(inject_message(&retry2), first);
+        // The next chat gets a fresh pick.
+        let next = sm.handle_callback("alice", false, "Timed out", ts(10), &mut friends);
+        assert!(
+            matches!(next, AutomationAction::InjectScript { ref target_name, .. } if target_name == "bob")
+        );
+        assert_ne!(inject_message(&next), None);
+    }
+
+    #[test]
+    fn a_successful_chat_does_not_reuse_its_message_for_the_next_one() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "alice", "Alice"),
+            FriendConfig::new_friend("f2", "bob", "Bob"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let pool: Vec<String> = (0..50).map(|i| format!("api {i}")).collect();
+        let mut sm =
+            RunStateMachine::new(plan, random_config(Some(pool)), ts(10)).with_seeded_deck(7);
+        let first = inject_message(&sm.next_action());
+        let second = inject_message(&sm.handle_callback("alice", true, "", ts(10), &mut friends));
+        assert!(first.is_some() && second.is_some());
+        assert_ne!(first, second);
     }
 
     #[test]
