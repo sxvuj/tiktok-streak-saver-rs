@@ -27,7 +27,14 @@
 
     var later = function (fn, ms) {
         setTimeout(function () {
-            if (alive()) fn();
+            if (!alive()) return;
+            try {
+                fn();
+            } catch (e) {
+                // Without this a thrown error would end the script silently and the app would only
+                // notice after its silence timeout.
+                reportError('Script error: ' + (e && e.message ? e.message : e));
+            }
         }, ms);
     };
 
@@ -112,8 +119,19 @@
 
     var searchUsernameInDom = function () {
         log('[USERNAME-SEARCH] Hunting for: ' + userName);
-        var xpath = "//*[contains(text(), '" + userName + "')]";
-        var result = document.evaluate(xpath, document, null, XPathResult.ANY_TYPE, null);
+        // A text-node walk instead of an XPath built from the name: a name with an apostrophe
+        // made the XPath invalid and threw.
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+        var hits = [];
+        var textNode = walker.nextNode();
+        while (textNode && hits.length < 5) {
+            if ((textNode.nodeValue || '').indexOf(userName) !== -1 && textNode.parentNode) {
+                hits.push(textNode.parentNode);
+            }
+            textNode = walker.nextNode();
+        }
+        var hitIndex = 0;
+        var result = { iterateNext: function () { return hits[hitIndex++] || null; } };
         var node = result.iterateNext();
         var foundNodes = 0;
 
@@ -595,6 +613,9 @@
     // Sends what is in the box and reports success only once TikTok has taken the message: the
     // box empties when a message is sent and keeps its text when it is not.
     var sendAndVerify = function (messageInput, bubblesBefore) {
+        if (myToken && typeof StreakApp !== 'undefined' && typeof StreakApp.sending === 'function') {
+            StreakApp.sending(myToken);
+        }
         var usedButton = clickSend(messageInput);
         var checks = 0;
 
@@ -638,6 +659,15 @@
         };
 
         waitForEmptyBox(confirmBubble, function () {
+            if (countBubbles(messageInput) > bubblesBefore) {
+                // The click did send (the bubble is there) but the box has not emptied yet. Pressing
+                // Enter now would send a second copy.
+                log('[VERIFY] New bubble is on the page although the box is still full; not pressing Enter');
+                clearBox(messageInput, findDraftEditor(messageInput), function () {
+                    reportSuccess();
+                });
+                return;
+            }
             if (!usedButton) {
                 notSent();
                 return;
@@ -646,7 +676,7 @@
             checks = 0;
             pressEnter(messageInput);
             waitForEmptyBox(confirmBubble, notSent, 8);
-        }, 8);
+        }, 12);
     };
 
     // ── Result Reporting ─────────────────────────────────────────────────────

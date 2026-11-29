@@ -169,7 +169,13 @@ object Scheduler {
             stored <= 0L -> armFirstRun(context)
             recompute && settings.useFixedTime -> rearmAfterSettingsChange(context)
             stored > now -> armAt(context, stored)
-            else -> armAt(context, now + RESTART_DELAY_MS)
+            else -> {
+                // The slot was missed (phone off, app force-stopped). The catch-up run becomes the
+                // new slot, so the next regular run is a full interval after it.
+                val at = now + RESTART_DELAY_MS
+                setSlotMs(context, at)
+                armAt(context, at)
+            }
         }
     }
 }

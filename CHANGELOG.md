@@ -18,6 +18,11 @@ Fixes the sending problems found after testing 1.3.0, the drifting schedule and 
 - **Messages could go to the wrong chat** if a click opened another conversation. The open chat is now checked against the target before anything is typed.
 - After a failed chat the TikTok page is reloaded before the next one, so a list scrolled to the bottom no longer makes the following friends "not found". The app also waits 3 seconds between chats like the original.
 - **Schedule moving later every day.** Interval runs were counted from when the previous run *finished* (and a 1 hour retry replaced the normal slot), so each run pushed the next one later. The next run is now the previous slot plus the interval, and a retry no longer moves the normal slot; a retry that would land near the normal run is merged into it. Changing the schedule settings starts the rhythm fresh.
+- A chat that only got its message on an hourly retry is no longer skipped at the next regular run. The "already messaged" window for interval schedules is now half the interval (11.5 hours for 23), down from the interval minus one hour, which with the new fixed rhythm would have skipped such chats until the run after (about 45 hours). A missed slot (phone off) makes the catch-up run the new slot.
+- A script error (for example a group name with an apostrophe) ends the attempt with "Script error" right away instead of going silent until the timeout.
+- If a click sent the message but the box empties slowly, the script no longer presses Enter and sends a second copy.
+- Once the script presses send, the per-attempt time limit is lifted, so a slow confirmation can no longer be counted as a failure and sent again on the retry.
+- If TikTok stops loading or logs out in the middle of a run, the chats already sent are kept in one history entry instead of the run being listed as skipped.
 - The notification now says the actual time of a retry instead of "in 1 hour".
 - **Release without an APK.** The workflow only built releases for tags starting with `v`; the 1.3.0 release was tagged `1.3.0`. Tags with or without the `v` now both build, and a manual run can attach an APK to an existing release (see README, "Releasing").
 

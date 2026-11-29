@@ -81,7 +81,8 @@ function makePage(opts) {
     if (!t || state.open < 0) return;
     state.sent[state.open].push(t);
     const p = d.createElement('p'); p.textContent = t; thread.appendChild(p);
-    setBox('');
+    // slowClear: the bubble shows at once but the box only empties much later (slow phone).
+    if (opts.slowClear) w.setTimeout(() => setBox(''), opts.slowClear); else setBox('');
   }
   d.getElementById('send').addEventListener('click', () => { if (!opts.brokenButton) doSend(); });
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && opts.enterWorks) doSend(); });
@@ -226,6 +227,23 @@ const people = () => [
   p.inject(null, 'vae', 'hi', false);
   p.advance(60000);
   check('9 tokenless run works', JSON.stringify(p.state.sent[1]) === '["hi"]' && p.state.results[0].ok, [p.state.sent[1], p.state.results]);
+}
+
+// 10. Slow box clear after a working click: no second copy through Enter
+{
+  const p = makePage({ chats: people(), enterWorks: true, slowClear: 9000 });
+  p.inject('t10', 'dea', 'once only', false);
+  p.advance(120000);
+  check('10 slow clear: exactly one copy sent', JSON.stringify(p.state.sent[2]) === '["once only"]', p.state.sent[2]);
+  check('10 slow clear: success reported', p.state.results.length === 1 && p.state.results[0].ok, p.state.results);
+}
+
+// 11. Name with an apostrophe on a page with no chats: reports instead of dying silently
+{
+  const p = makePage({ chats: [] });
+  p.inject('t11', "squad's chat", 'x', true);
+  p.advance(60000);
+  check('11 apostrophe name: failure reported', p.state.results.length === 1 && !p.state.results[0].ok, p.state.results);
 }
 
 const failed = results.filter(r => !r.ok).length;

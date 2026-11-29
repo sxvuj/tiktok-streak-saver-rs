@@ -139,8 +139,6 @@ pub fn build_run_plan(
 
 /// Like [`build_run_plan`], but a chat is skipped when it received a message within the last
 /// `skip_window_hours` hours instead of "on the same UTC calendar day".
-///
-/// This is what the Android service uses; see `AppSettings::skip_window_hours` for why.
 pub fn build_run_plan_windowed(
     friends: &[FriendConfig],
     targeted_ids: Option<&[String]>,
@@ -148,8 +146,26 @@ pub fn build_run_plan_windowed(
     now: DateTime<Utc>,
     skip_window_hours: i64,
 ) -> RunPlan {
+    build_run_plan_windowed_minutes(
+        friends,
+        targeted_ids,
+        priority,
+        now,
+        skip_window_hours.saturating_mul(60),
+    )
+}
+
+/// Like [`build_run_plan_windowed`], with the window in minutes. This is what the Android service
+/// uses; see `AppSettings::skip_window_minutes` for why.
+pub fn build_run_plan_windowed_minutes(
+    friends: &[FriendConfig],
+    targeted_ids: Option<&[String]>,
+    priority: ChatPriority,
+    now: DateTime<Utc>,
+    skip_window_minutes: i64,
+) -> RunPlan {
     build_run_plan_with(friends, targeted_ids, priority, |f| {
-        f.was_sent_within(now, skip_window_hours)
+        f.was_sent_within_minutes(now, skip_window_minutes)
     })
 }
 
@@ -511,6 +527,53 @@ mod tests {
         assert!(by_day.targets.is_empty());
         let by_window = build_run_plan_windowed(&friends, None, ChatPriority::Mixed, now, 22);
         assert_eq!(by_window.targets.len(), 1);
+    }
+
+    #[test]
+    fn a_chat_sent_on_a_late_retry_is_not_skipped_at_the_next_slot() {
+        // Daily 23 h rhythm: slot at 06:00, the chat only got through on the 3rd hourly retry.
+        let settings = AppSettings::default();
+        let slot = ts(6);
+        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
+        friend.last_message_sent = Some(slot + chrono::Duration::minutes(3 * 60 + 25));
+        let friends = vec![friend];
+        let next_slot = slot + chrono::Duration::hours(23);
+        let plan = build_run_plan_windowed_minutes(
+            &friends,
+            None,
+            ChatPriority::Mixed,
+            next_slot,
+            settings.skip_window_minutes(),
+        );
+        assert_eq!(plan.targets.len(), 1);
+        // ...but an hourly retry right after a send still skips it.
+        let retry = slot + chrono::Duration::hours(4) + chrono::Duration::minutes(30);
+        let plan = build_run_plan_windowed_minutes(
+            &friends,
+            None,
+            ChatPriority::Mixed,
+            retry,
+            settings.skip_window_minutes(),
+        );
+        assert!(plan.targets.is_empty());
+    }
+
+    #[test]
+    fn hourly_interval_does_not_skip_every_other_run() {
+        let settings = AppSettings {
+            interval_hours: 1,
+            ..AppSettings::default()
+        };
+        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
+        friend.last_message_sent = Some(ts(6) + chrono::Duration::minutes(2));
+        let plan = build_run_plan_windowed_minutes(
+            &[friend],
+            None,
+            ChatPriority::Mixed,
+            ts(7),
+            settings.skip_window_minutes(),
+        );
+        assert_eq!(plan.targets.len(), 1);
     }
 
     #[test]

@@ -224,7 +224,9 @@ class StreakService : Service() {
                 when {
                     address.contains("/login") -> {
                         repo.updateSession(valid = false)
-                        abort("TikTok login expired. Open the app and log in again.", retryReason = null)
+                        val message = "TikTok login expired. Open the app and log in again."
+                        // Mid-run (a reload after a failed chat) the chats sent so far are kept.
+                        if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = null)
                     }
                     address.contains("tiktok.com/messages") -> {
                         pageHandled = true
@@ -240,7 +242,8 @@ class StreakService : Service() {
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 if (!runActive || pageHandled || gen != generation) return
                 if (request?.isForMainFrame == true) {
-                    abort("TikTok could not be loaded (${error?.description ?: "network error"}).", retryReason = "send_error")
+                    val message = "TikTok could not be loaded (${error?.description ?: "network error"})."
+                    if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = "send_error")
                 }
             }
         }
@@ -270,6 +273,16 @@ class StreakService : Service() {
         main.removeCallbacks(silenceWatchdog)
         main.removeCallbacks(attemptLimit)
         webView?.evaluateJavascript("window.__streakToken=null;", null)
+    }
+
+    /**
+     * The script is about to press send. From here a timeout must not count as a failure and
+     * trigger a retry, because the message may already be on its way; only the silence watchdog
+     * stays armed (the script keeps reporting while it checks the result).
+     */
+    private fun onSending(token: String) {
+        if (!runActive || token != activeToken) return
+        main.removeCallbacks(attemptLimit)
     }
 
     private fun onProgress(token: String) {
@@ -446,6 +459,12 @@ class StreakService : Service() {
         fun logFor(token: String, msg: String) {
             Log.d("StreakJS", msg)
             main.post { if (gen == generation) onProgress(token) }
+        }
+
+        /** The script holding [token] is pressing send. */
+        @JavascriptInterface
+        fun sending(token: String) {
+            main.post { if (gen == generation) onSending(token) }
         }
 
         /** The final answer of the script holding [token]. Answers from older scripts are dropped. */

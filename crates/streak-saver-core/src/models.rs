@@ -125,8 +125,13 @@ impl FriendConfig {
     /// A timestamp in the future (clock change) counts as "not recent" so a wrong clock can
     /// never block sending forever.
     pub fn was_sent_within(&self, now: DateTime<Utc>, hours: i64) -> bool {
+        self.was_sent_within_minutes(now, hours.saturating_mul(60))
+    }
+
+    /// Like [`Self::was_sent_within`], with the window in minutes.
+    pub fn was_sent_within_minutes(&self, now: DateTime<Utc>, minutes: i64) -> bool {
         self.last_message_sent
-            .map(|ts| ts <= now && now - ts < Duration::hours(hours))
+            .map(|ts| ts <= now && now - ts < Duration::minutes(minutes))
             .unwrap_or(false)
     }
 }
@@ -299,15 +304,27 @@ impl AppSettings {
 
     /// Window in hours during which a chat that already got a message is skipped.
     ///
+    /// Kept for callers that think in hours; the run itself uses [`Self::skip_window_minutes`].
+    pub fn skip_window_hours(&self) -> i64 {
+        self.skip_window_minutes() / 60
+    }
+
+    /// Window in minutes during which a chat that already got a message is skipped.
+    ///
     /// The upstream rule "skip anyone messaged today" breaks with the default 23 hour interval:
     /// a run shortly after midnight is followed by a run before the next midnight, which would
-    /// skip everyone and let the streak lapse. A window just under the run interval keeps the
-    /// intended protection (no double sends on retries) without that gap.
-    pub fn skip_window_hours(&self) -> i64 {
+    /// skip everyone and let the streak lapse.
+    ///
+    /// Interval runs follow a fixed rhythm (slot, slot + interval, ...). A chat that only got its
+    /// message on an hourly retry, an hour or three after the slot, must still be messaged at the
+    /// next slot, so the window is half the interval: wide enough to stop the hourly retries from
+    /// sending twice, narrow enough that the next regular run never skips anyone. (It used to be
+    /// the interval minus one hour, which skipped such chats until the slot after, 45 hours later.)
+    pub fn skip_window_minutes(&self) -> i64 {
         if self.use_fixed_time {
-            20
+            20 * 60
         } else {
-            i64::from(self.interval_hours).saturating_sub(1).max(1)
+            (i64::from(self.interval_hours) * 60 / 2).max(30)
         }
     }
 }
