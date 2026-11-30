@@ -1,103 +1,249 @@
-<p align="center">
-  <img src="docs/icon.png" alt="Streak Saver RS app icon" width="128" height="128"/>
+<div align="center">
+
+<img src="docs/icon.png" alt="Streak Saver RS app icon" width="120" height="120"/>
+
+# Streak Saver RS
+
+**Keep your TikTok streaks alive automatically. A Rust rewrite of Streak Saver for Android, with a rounded Material 3 app on top.**
+
+<p>
+  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest"><img height="42" alt="Download the latest APK" src="https://img.shields.io/badge/📥_Download-Latest_APK-0B57D0?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="CHANGELOG.md"><img height="42" alt="Read the changelog" src="https://img.shields.io/badge/📝_Read-Changelog-007B73?style=for-the-badge"></a>
+  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml"><img height="42" alt="Report a bug" src="https://img.shields.io/badge/🐞_Report-a_Bug-B3261E?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
-<h1 align="center">Streak Saver RS</h1>
-
-<p align="center"><strong>Keep your TikTok streaks alive automatically. A Rust rewrite of Streak Saver for Android.</strong></p>
-
-<p align="center">
-  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sxvuj/tiktok-streak-saver-rs?label=release"></a>
-  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/actions/workflows/android-release.yml"><img alt="Build" src="https://github.com/sxvuj/tiktok-streak-saver-rs/actions/workflows/android-release.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+<p>
+  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sxvuj/tiktok-streak-saver-rs?style=flat-square&label=release&color=0B57D0"></a>
+  <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/actions/workflows/android-release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/sxvuj/tiktok-streak-saver-rs/android-release.yml?style=flat-square&label=build"></a>
+  <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B_(API_24)-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img alt="ABIs" src="https://img.shields.io/badge/ABI-arm64--v8a_%7C_armeabi--v7a_%7C_x86__64-555?style=flat-square">
+  <img alt="Rust core" src="https://img.shields.io/badge/core-Rust-B7410E?style=flat-square&logo=rust&logoColor=white">
+  <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/UI-Kotlin_%2B_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Root not required" src="https://img.shields.io/badge/Root-Not_Required-success?style=flat-square">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue?style=flat-square"></a>
 </p>
 
-Streak Saver RS sends a short message to the TikTok friends and group chats you choose, on a schedule, so a forgotten day does not break a streak. All scheduling and decision logic lives in a Rust core. The Android app is a thin Kotlin and Jetpack Compose shell around it.
+</div>
 
-This project is derived from [Jon2G/TiktokStreakSaver](https://github.com/Jon2G/TiktokStreakSaver) (a .NET MAUI app) and rewritten in Rust, under the original's MIT License. See [License and credits](#license-and-credits). It is not affiliated with TikTok or ByteDance.
+---
 
-## Download
+## 📸 Visual Tour & Screenshots
 
-1. Open the [Releases page](https://github.com/sxvuj/tiktok-streak-saver-rs/releases).
-2. Download `StreakSaver-RS-vX.Y.Z.apk` from the latest release.
-3. Optional: download the matching `.sha256` file and compare it with the APK (`sha256sum -c StreakSaver-RS-vX.Y.Z.apk.sha256`). A mismatch means the download was cut short or altered.
-4. Allow installs from your browser or file manager when Android asks.
-5. Open the APK to install it.
+<div align="center">
+  <img src="docs/images/showcase.png" width="100%" alt="Streak Saver RS screens: Friends list with per-chat switches, Settings with the Verify and Log out buttons, Today with the daily gauge, run History in dark theme, and the Stats for nerds panel"/>
+</div>
 
-If Google Play Protect warns about the app, see [Play Protect](#play-protect) below.
+<details>
+<summary><b>All screenshots (light and dark)</b></summary>
+<br>
 
-**Updates:** the app checks this repository's latest release on Home and in Settings ("Check"). When a newer release exists it shows a banner with a button that opens the release page, where you download the new APK and install it over the old one. Updates install over the existing app only when both APKs were signed with the same key, which is why every release is signed with one permanent key.
+| Today | Friends | History | Settings |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" width="200" alt="Today screen"/> | <img src="docs/screenshots/friends.png" width="200" alt="Friends screen"/> | <img src="docs/screenshots/history.png" width="200" alt="History screen"/> | <img src="docs/screenshots/settings.png" width="200" alt="Settings screen"/> |
+| <img src="docs/screenshots/home-dark.png" width="200" alt="Today screen, dark theme"/> | <img src="docs/screenshots/friends-dark.png" width="200" alt="Friends screen, dark theme"/> | <img src="docs/screenshots/history-dark.png" width="200" alt="History screen, dark theme"/> | <img src="docs/screenshots/settings-dark.png" width="200" alt="Settings screen, dark theme"/> |
 
-**Requirements:** Android 7.0 (API 24) or newer. The APK contains native libraries for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
+| Message editor | Stats for nerds | Live log | Diagnostics card |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/nerd-overlay.png" width="200" alt="Stats for nerds floating panel over the Today screen"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log sheet"/> | <img src="docs/screenshots/settings-nerd.png" width="200" alt="Stats for nerds card in Settings"/> |
 
-The app id is `com.sxvuj.streaksaver`, which differs from the original app. Both can be installed on the same phone, and installing one never replaces the other.
+</details>
 
-## What it does
+> [!NOTE]
+> The screenshots are taken automatically by CI on an Android emulator ([`scripts/screenshots/`](scripts/screenshots)) using made-up demo data. Every name in them is invented.
 
-- **Scheduling:** runs every 1 to 23 hours (default 23), or once a day at a fixed time.
-- **Offline retry:** if there is no network when a run is due, the run is skipped and retried an hour later.
-- **Reboot persistence:** the next run is rescheduled after the phone restarts.
-- **Low battery:** an optional early run when the battery gets low, at most once per day.
-- **Cookie session:** you sign in to TikTok once in an in-app WebView. The session and user agent are reused for background runs.
-- **Foreground service:** a headless WebView opens TikTok messages, finds each enabled chat and sends the message. A notification shows progress.
-- **Messages:** one text of your own, or a random list. The list starts as the 49 built-in phrases and is fully editable: add, edit, delete, edit as plain text (one message per line) or reset to the built-in phrases. A shuffled deck gives every chat a different message and repeats none until the whole list has been used. If you empty the list, your single message is sent instead.
+---
+
+## Overview
+
+**Streak Saver RS** sends a short message to the TikTok friends and group chats you choose, on a schedule, so a forgotten day never breaks a streak. You sign in to TikTok once inside the app; after that a **background run** opens TikTok messages in a hidden WebView, finds each chat and sends the message, even while your phone sits in your pocket.
+
+All scheduling and decision logic (who is due, retries, the three-strikes rule, history, the message deck) lives in a **Rust core**. The Android app is a thin **Kotlin and Jetpack Compose** shell around it, designed after the Fitbit (Google Health) app: rounded Google Sans Flex text, big gauges, pill buttons and spring motion.
+
+The app id is `com.sxvuj.streaksaver`, which is different from the original app, so **both can be installed side by side**. This project is derived from [Jon2G/TiktokStreakSaver](https://github.com/Jon2G/TiktokStreakSaver) (a .NET MAUI app) under its MIT License. It is not affiliated with TikTok or ByteDance.
+
+---
+
+## ✨ Key Features
+
+### 1. 🔥 Automatic streak runs
+- **Interval or fixed time:** every 1 to 23 hours (default 23), or once a day at a fixed local time.
+- **Keeps its rhythm:** the next run is counted from the planned slot, not from when the last run finished, so the schedule never drifts later.
+- **Survives reboots:** the alarm is restored after a restart, an app update or a time zone change.
+- **Offline retry:** no network when a run is due means the run is skipped and retried an hour later.
+- **Low battery run:** an optional early run when the battery gets low, at most once a day.
+
+### 2. 👥 Friends and groups
+- **Two tabs** with search, a switch per chat, add, edit, delete and Turn all on / off.
+- **Import and export** the list as JSON, including lists exported from the original app.
 - **Chat order:** mixed, friends first or groups first.
-- **Safety nets:** bounded retries per friend, and a friend that cannot be found is disabled after three failed runs in a row.
-- **Local storage:** settings, friends and run history are saved as JSON files in the app's private storage, written atomically. History is capped at 50 runs.
+- **Safety nets:** bounded retries per chat, and a chat that cannot be found is turned off after three failed runs in a row.
 
-## The app
+### 3. 💬 Messages
+- **Single message** of your own, or a **random list** that starts with 49 built-in phrases and is fully editable: add, edit, delete, edit as plain text or reset.
+- A **shuffled deck** gives every chat a different message and repeats none until the whole list has been used.
 
-Version 1.2.0 redesigned the app after the look of the Fitbit (Google Health) app: a blue neutral Material 3 palette with teal and amber accents, a thick 270 degree gauge, large rounded cards, pill buttons and a bottom bar with a blue pill indicator. Light and dark themes follow the system.
+### 4. 📊 Today and History
+- **Today:** a gauge of how many chats got their message today, **Run now / Stop** with live progress, totals, the next scheduled run and the last run.
+- **History:** an all-time success gauge, every run with the failures per chat, **Retry failed**, Export log and Clear. Skipped runs (offline, logged out) are listed with the reason.
 
-Version 1.3.0 makes it softer and livelier:
+### 5. 🎨 Rounded Material 3 design
+- **Google Sans Flex** with its roundness axis turned all the way up, in heavy weights.
+- **Spring motion** tuned to Material 3 Expressive: fade-through tabs, staggered cards, count-up numbers, a gauge that sweeps and bounces at 100%, squishy buttons.
+- **Light and dark** themes, plus optional **Dynamic color** (Material You / Monet) on Android 12 and newer.
 
-- **Rounded text.** All text is set in Google Sans Flex with its roundness axis (`ROND`) turned all the way up, the same soft rounded terminals Google uses in Google Health and other recent Google apps, in heavy weights (Black and ExtraBold for headings, Bold for labels). `scripts/make-fonts.py` rebuilds the font files.
-- **Motion.** Spring-based animations throughout, tuned to the Material 3 Expressive motion scheme: fade-through between tabs, a slide when the message editor opens, staggered entrance of cards, list rows that fade and glide when they are added, removed or filtered, a sliding segmented control, count-up numbers, a gauge that sweeps up and bounces at 100%, squishy press feedback on cards and buttons, a collapsing Add button, and nav icons that switch from outlined to rounded with a little pop.
-- **Dynamic color.** Settings > Appearance > Dynamic color takes the app's colors from your wallpaper (Material You / Monet) on Android 12 and newer. It is off by default, which keeps the blue Fitbit palette. Switching it glides every color to the new palette.
+### 6. 🤓 Stats for nerds and one-tap bug reports
+- A **floating panel** with frame rate, jank, memory, run progress and the live app log.
+- **Send logs** builds a single report file to attach to an issue. See [Stats for nerds & bug reports](#-stats-for-nerds--bug-reports).
 
-Four tabs plus a message editor:
+### 7. 🦀 Rust core, private by design
+- **No analytics, ads or developer servers.** Your list, settings and history stay in the app's private storage as JSON, written atomically. Auto backup is off.
+- **16 KB page aligned** native libraries for Android 15 and 16.
 
-- **Today:** a gauge of how many chats were messaged today, a Run now / Stop button with live progress, tiles for friends, groups and today's success rate, the real next scheduled run, the last run, and the message that will be sent with a shortcut to the editor. Pull down to refresh.
-- **Friends:** your friends and groups in two tabs, with search, a per-chat switch, add, edit and delete, Turn all on / off, and totals. The menu imports and exports the list as JSON.
-- **History:** an all-time success gauge, run log with failures per chat, "Retry failed", Export log and Clear. Runs that were skipped (offline, logged out) are listed too, with the reason.
-- **Settings:** TikTok session (log in, verify, log out), background automation, interval or fixed local time, messages, chat order, low-battery run, shortcuts to the battery, exact alarm and notification settings, and Appearance (dynamic color).
-- **Messages editor** (Settings > Edit messages, or Today > Edit messages): choose Single message or Random list. The single message saves as you type. List edits are a draft until you tap Save, so you can Discard them; messages are trimmed, limited to 280 characters, de-duplicated and capped at 200 when saved.
+> [!NOTE]
+> TikTok can change its web app at any time. When it does, sending may fail until the page script is updated. The History tab and the live log show exactly which step failed, which makes a fix much faster.
 
-### Moving your friends list from the original app
+---
 
-Export the list in the original Streak Saver, then in this app open **Friends > menu > Import list** and pick the file. The importer is tolerant (different key casing, wrapped lists, dates with or without a zone) and reports how many chats were added, how many were already there and how many could not be read. It has not been tested against a real export from the original app yet, so please open an issue with a sample (remove usernames first) if a file is rejected. You can also add chats by hand.
+## 🚀 How to Keep a Streak Going
 
-## How it works
+1. Open **Settings**, tap **Log in to TikTok** on the session card and sign in once in the in-app browser.
+2. Go to **Friends** and add your streak chats with **+ Add friend** / **+ Add group** (use the exact @username, or the group name), or import a list from the **⋮ menu**.
+3. In **Settings > Automation**, switch on **Background automation**, then pick an interval or **Send at a fixed time**.
+4. Optional: open **Settings > Messages > Edit messages** and choose **Random list** so every chat gets a different message.
+5. Tap **Run now** on **Today** once to watch a run and make sure everything works.
 
+> [!TIP]
+> Phones with aggressive battery savers (Xiaomi, Oppo, vivo, Huawei, LG with custom ROMs) kill background apps. Allow the three shortcuts under **Settings > Reliability**: *Battery optimization*, *Exact alarms* and *Notifications*. Without exact alarms, Android 12 and newer may refuse to start a background run at all, and the run is then listed as skipped.
+
+---
+
+## 🤓 Stats for Nerds & Bug Reports
+
+### Where to turn it on
+- **Settings > Stats for nerds > Stats for nerds** switch. A small dark panel appears in the top right of every screen.
+- Drag the panel anywhere, collapse it with **⌃**, open the full log with **☰**, or close it with **✕**.
+
+### What the panel shows
+- **frames:** frames per second, the slowest frame in the last second and the share of janky frames.
+- **memory:** Java heap used and limit, native heap and thread count.
+- **run / session / schedule:** the live run (`3/15 nadia.kirana`), whether the TikTok session is valid and when the next run is armed.
+- **log:** the last lines from the run service, the scheduler and the TikTok page script, colored by level.
+
+### Sending logs
+1. Open **Settings > Stats for nerds** (or the full log sheet) and tap **Send logs**.
+2. Share the file to yourself (Telegram, WhatsApp, email, Drive) or straight into an issue.
+3. Tap **Report a bug**: a GitHub issue form opens with your app version, Android version and phone already filled in. Drag the log file into it.
+
+The report contains device and build details, a summary of your settings, recorded crashes, the app log (including earlier sessions and background runs) and this app's logcat.
+
+> [!IMPORTANT]
+> The log file **never** contains your TikTok login, cookies or session tokens. It **does** contain the usernames of the chats you message, so check it before posting it publicly.
+
+---
+
+## ⚙️ Settings Screen
+
+- **TikTok session card:** **Log in to TikTok**, **Verify** the session, **Log out**, and the name shown for your account.
+- **Automation:** **Background automation** on or off, an interval in hours or **Send at a fixed time** (your phone's local time).
+- **Messages:** **Random messages** on or off and **Edit messages** (the message editor).
+- **Chat order:** Mixed, Friends first or Groups first.
+- **Skip chats that can't be found:** keep going when a chat is missing instead of stopping the run.
+- **Send early when the battery is low:** one run before the phone dies if today's messages are still due.
+- **Reliability:** shortcuts to Battery optimization, Exact alarms and Notifications, each with its current state.
+- **Appearance:** Dynamic color.
+- **Stats for nerds:** the floating panel, the live log, Send logs and Report a bug.
+- **About:** version, update check, source code and the original app.
+
+---
+
+## 📲 Installation Guide
+
+### Option A: Download the APK (recommended)
+1. Open the [latest release](https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest).
+2. Download `StreakSaver-RS-vX.Y.Z.apk`.
+3. Allow installs from your browser or file manager when Android asks, then open the APK.
+
+> [!TIP]
+> Every release also has a `.sha256` file. Check that the download is complete and unaltered:
+> ```text
+> sha256sum -c StreakSaver-RS-vX.Y.Z.apk.sha256
+> ```
+
+### Option B: Install with adb
+```bash
+adb install -r StreakSaver-RS-vX.Y.Z.apk
 ```
+
+### Option C: Build it yourself
+See [Building & Releasing](#%EF%B8%8F-building--releasing). Pull requests and branch builds also produce a test APK under **Actions > Android Build and Release > Artifacts**.
+
+**Updates:** the app checks this repository's latest release on Today and in **Settings > About > Check**. A newer release shows a banner that opens the release page; install the new APK over the old one. This works because every release is signed with the same permanent key.
+
+---
+
+## 🔄 Moving From the Original App
+
+1. In the original Streak Saver, export your friends list.
+2. In Streak Saver RS, open **Friends > ⋮ > Import list** and pick the file.
+3. The importer accepts different key casing, wrapped lists and dates with or without a time zone, and reports how many chats were added, already there or unreadable.
+
+If a file is rejected, please [open an issue](https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml) with a sample (remove the usernames first).
+
+---
+
+## 🧠 How It Works
+
+```text
 Alarm fires (or you tap Run now)
-   -> AlarmReceiver starts StreakService (foreground)
-   -> checks network and the TikTok session (problems are logged in History)
+   -> AlarmReceiver starts StreakService (foreground, with a progress notification)
+   -> checks the network and the TikTok session (problems are logged in History)
    -> RustCore RunSession plans the run: enabled chats, skipping anyone messaged recently
-   -> headless WebView loads tiktok.com/messages
-   -> for each chat: inject script, report the result back to RunSession
+   -> a headless WebView loads tiktok.com/messages
+   -> for each chat: inject the page script, report the result back to RunSession
       (retries, counters and the three-strikes rule are handled in Rust)
    -> RunSession writes the history entry
-   -> next alarm is always armed (interval, fixed time, or a 1 hour retry after errors)
+   -> the next alarm is always armed (interval, fixed time, or a 1 hour retry after errors)
 ```
 
 "Messaged recently" means within the skip window: 20 hours for a fixed daily time, otherwise the interval minus one hour. It is measured in elapsed hours, not calendar days, so a 23 hour interval never skips a whole run by accident.
 
-## Project layout
+---
 
-| Path | Purpose |
-|------|---------|
-| `crates/streak-saver-core` | Pure Rust engine: models, message pool, scheduler, session rules, automation scripts, storage, update check. No `unsafe`, no `unwrap` in production code. |
-| `crates/streak-saver-jni` | Android JNI `cdylib` (`libstreak_saver_jni.so`), linked with 16 KB page alignment for Android 15 and 16. |
-| `crates/streak-saver-cli` | Desktop CLI: add friends, list friends, show the next run, simulate a run, show stats, replay parity cases. |
-| `android/` | Kotlin and Compose app: `ui/` (screens, `AppModel`), `data/` (`StreakRepo`, models), `service/` (`StreakService`, `Scheduler`, notifications), `receiver/`. Everything goes through `RustCore`. |
-| `rust-anything/` | Migration plan and recorded behavior cases used to check parity with the original app. |
-| `.github/workflows/android-release.yml` | CI: Rust checks, native build, signed Release APK, GitHub Release. |
+## 📁 Project Structure
 
-## Build from source
+```text
+tiktok-streak-saver-rs/
+├── crates/
+│   ├── streak-saver-core/      # Pure Rust engine: models, message deck, scheduler, run session,
+│   │                           # page scripts, storage, update check (no unsafe, no unwrap)
+│   ├── streak-saver-jni/       # JNI cdylib libstreak_saver_jni.so, 16 KB page aligned
+│   └── streak-saver-cli/       # Desktop CLI: friends, next run, simulate a run, stats, parity replay
+├── android/app/src/main/java/com/sxvuj/streaksaver/
+│   ├── ui/                     # Compose screens, AppModel, motion, Stats for nerds
+│   ├── data/                   # StreakRepo, models, DebugLog, update checker
+│   ├── service/                # StreakService (runs), Scheduler (alarms), notifications
+│   └── receiver/               # Alarm, boot and low battery receivers
+├── scripts/
+│   ├── js-test/                # Page script tests on a fake TikTok page (Node)
+│   ├── screenshots/            # Emulator screenshots with demo data, used by CI
+│   ├── smoke-test.sh           # Emulator smoke test: install, open every tab, check for crashes
+│   ├── make-keystore.sh        # Creates the release signing key and prints the secrets to set
+│   └── make-fonts.py           # Builds the rounded Google Sans Flex instances
+├── rust-anything/              # Migration plan and recorded behavior cases for parity checks
+├── docs/                       # Icon, showcase image and screenshots for this README
+├── .github/
+│   ├── workflows/android-release.yml  # CI: checks, native build, signed APK, smoke test,
+│   │                                  # screenshots, GitHub Release
+│   └── ISSUE_TEMPLATE/         # Bug report form (filled in by the app's Report a bug button)
+├── CHANGELOG.md
+└── LICENSE
+```
+
+---
+
+## 🛠️ Building & Releasing
 
 ### 1. Rust checks
-
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
@@ -106,7 +252,6 @@ cargo run -p streak-saver-cli -- parity-verify --cases rust-anything/cases.jsonl
 ```
 
 ### 2. Native libraries for Android
-
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk
@@ -118,110 +263,143 @@ RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" cargo ndk \
 ```
 
 ### 3. Release APK
-
-You need JDK 17, the Android SDK (API 35) and Gradle 8.9.
-
-```bash
-cd android
-gradle assembleRelease
-```
-
-The APK is written to `android/app/build/outputs/apk/release/`. Without a signing key it is unsigned and Android will not install it. To sign it, set these environment variables before running Gradle:
-
+You need JDK 17, the Android SDK (API 35) and Gradle 8.9. Without a signing key the APK is unsigned and Android will not install it.
 ```bash
 export KEYSTORE_PATH=/absolute/path/to/release.jks
 export KEYSTORE_PASSWORD=...
 export KEY_ALIAS=streaksaver
 export KEY_PASSWORD=...
+
+cd android
+gradle assembleRelease   # output: android/app/build/outputs/apk/release/
 ```
 
-### CLI examples
+### 4. Screenshots
+CI does this on every pull request (job **screenshots**, artifact **screenshots**). Locally, with an emulator running:
+```bash
+cd android && gradle assembleDebug && cd ..
+scripts/screenshots/take-screenshots.sh android/app/build/outputs/apk/debug/app-debug.apk
+```
+The script loads made-up demo data with `adb shell run-as` and turns on a screenshot mode that only debug builds have, then captures every screen in light and dark. To refresh this README, copy the PNGs into `docs/screenshots/` and rebuild the banner:
+```bash
+cp screenshots/*.png docs/screenshots/
+python3 scripts/screenshots/make-showcase.py .
+```
 
+### 5. CLI
 ```bash
 cargo run -p streak-saver-cli -- --help
 cargo run -p streak-saver-cli -- --data-dir ./data add-friend --id 1 --username someone
 cargo run -p streak-saver-cli -- --data-dir ./data next-run
 ```
 
-## Releasing (maintainers)
+### 6. Publishing a release (maintainers)
+Releases are built by GitHub Actions, never by hand.
 
-Releases are built by GitHub Actions, not by hand.
-
-**One-time setup: release signing key.** A stable key is what lets users update the app without uninstalling it.
-
-```bash
-./scripts/make-keystore.sh
-```
-
-The script creates `streaksaver-release.jks` and prints the exact `gh secret set` commands for the four secrets below (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`). Keep the keystore and password backed up and private; `.jks` files are git-ignored. You can also add the secrets by hand under **Settings > Secrets and variables > Actions**.
-
-**Tag builds refuse to run without these secrets.** Branch and pull request builds use the same key when the secrets exist, and otherwise fall back to a throwaway key so they still produce a test APK. A throwaway-key APK cannot update an install signed with a different key, so never hand it out as a release.
-
-**Publishing a version:**
-
-1. Bump `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in the root `Cargo.toml`. The workflow fails if they disagree.
-2. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`. It becomes the release notes.
-3. Commit, then tag and push:
-
+1. **One time:** run `./scripts/make-keystore.sh` and add the four secrets it prints (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) under **Settings > Secrets and variables > Actions**. Back up the keystore; a lost key means users can no longer update.
+2. Bump `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in the root `Cargo.toml`. CI fails if they disagree.
+3. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`. It becomes the release notes.
+4. Merge to `main`, then tag and push:
 ```bash
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Creating the release on the GitHub website works too: choose **Create a new tag** with the version as its name (`vX.Y.Z`, or `X.Y.Z` without the v) on `main` *after* the version bump is merged. A tag on an older commit fails the version check, because that commit still has the old version number.
+> [!TIP]
+> Creating the release on the GitHub website works too: choose **Create a new tag** `vX.Y.Z` on `main` *after* the version bump is merged. If a release ended up without an APK, open **Actions > Android Build and Release > Run workflow**, pick `main` and type the tag in *release_tag*.
 
-**A release without an APK** (the build failed, or the tag was made before this rule existed): open **Actions > Android Build and Release > Run workflow**, pick `main`, type the release tag (for example `v1.3.1`) in *release_tag* and run it. The APK is built from `main` and attached to that release, as long as `main` has that version.
+Tag builds refuse to run without the signing secrets. Branch and pull request builds use the same key when the secrets exist and a throwaway key otherwise; never hand out a throwaway-key APK as a release.
 
-The workflow checks that the tag matches the app version, builds and verifies the signed Release APK, and attaches `StreakSaver-RS-vX.Y.Z.apk` and its `.sha256` file to the GitHub Release. Every build also writes the signing certificate fingerprint and the APK checksum to the job summary. With the secrets configured, every build shows the same certificate fingerprint; without them, branch builds use a throwaway key and the fingerprint changes every time.
+---
 
-## Differences from the original app
+## 📋 Compatibility Matrix
+
+| Property | Details |
+| :--- | :--- |
+| **Android version** | 7.0 (API 24) or newer, target API 35 |
+| **Architectures** | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
+| **Root** | Not required |
+| **App id** | `com.sxvuj.streaksaver` (installs next to the original app) |
+| **Permissions** | Internet, network state, notifications, foreground service (data sync), wake lock, exact alarms, boot completed |
+| **Page size** | 16 KB aligned native libraries (Android 15 and 16 ready) |
+| **TikTok** | Web app at tiktok.com/messages, signed in once in the app |
+| **Tested on** | Android emulator API 34 in CI; real phones up to Android 16 |
+
+### Differences from the original app
 
 | | Original (Jon2G) | Streak Saver RS |
-|---|---|---|
-| Language | C# on .NET MAUI | Rust core with a Kotlin and Compose Android shell |
-| App id | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
-| App name | Streak Saver | Streak Saver RS |
-| Version | 2.2.0 | starts at 1.0.0 (now 1.3.2) |
-| Platforms | Android, experimental iOS | Android |
-| Update source | Jon2G releases | this repository's releases |
+| :--- | :--- | :--- |
+| **Language** | C# on .NET MAUI | Rust core with a Kotlin and Compose shell |
+| **App id** | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
+| **App name** | Streak Saver | Streak Saver RS |
+| **Version** | 2.2.0 | started at 1.0.0 (now 1.4.0) |
+| **Platforms** | Android, experimental iOS | Android |
+| **Update source** | Jon2G releases | this repository's releases |
 
-## Play Protect
+---
+
+## 🛡️ Play Protect
+
+<details>
+<summary><b>"Harmful app blocked" on install: what is known</b></summary>
+<br>
 
 Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful app blocked"), while a build from CI was not. Play Protect does not say why, and this project cannot reproduce it, so what follows is what is known and what is only a guess.
 
-**What it is not.** The signature of the release APK is valid (`apksigner verify` passes in CI). A broken signature produces "App not installed" or a parse error, not "Harmful app blocked". Google describes "Harmful App Blocked" as a classification: the app was identified as a Potentially Harmful Application. That decision comes from Google's scanning, behavior and reputation signals, not from the file being malformed.
+**What it is not.** The signature of the release APK is valid (`apksigner verify` passes in CI). A broken signature produces "App not installed" or a parse error, not "Harmful app blocked". Google describes "Harmful App Blocked" as a classification: the app was identified as a Potentially Harmful Application, based on Google's scanning, behavior and reputation signals.
 
-**Why the release and the CI build differ.** For v1.1.1 the two builds come from the same commit (`fe4dd21`), so the code and manifest are the same. The CI build that installed fine was made on 24 November, before the signing secrets existed, so it was signed with a throwaway key. The release APK was rebuilt on 27 November and signed with the permanent key (certificate SHA-256 `8D4536A2...CBC5EF2`). On the reporter's phone both showed the "scan this app" prompt, then the CI build was reported safe and the release build was reported "Harmful app blocked". The signing certificate is therefore the one known difference (the delivery path, and the time of the scan, are the others). Google's list of Play Protect signals mentions static and dynamic analysis, similarity, machine learning and "developer relationships", but does not say whether signing certificates are used, so this is an observation, not an explanation.
+**Why the release and the CI build differed.** For v1.1.1 both builds came from the same commit, so code and manifest were the same. The CI build that installed fine was signed with a throwaway key; the release was signed with the permanent key (certificate SHA-256 `8D4536A2...CBC5EF2`). The signing certificate is the one known difference (the delivery path and the time of the scan are the others). Google does not say whether certificates are a signal, so this is an observation, not an explanation.
 
-**How to tell.** Builds from pull requests that use the repository secrets are signed with the permanent key, so installing such a build is a direct test. If it is blocked too, the certificate (or something tied to it) is the problem and a new signing key is worth trying. If it is not blocked, the cause was specific to that one release file.
+**How to tell.** Pull request builds that use the repository secrets are signed with the permanent key, so installing one is a direct test. If it is blocked too, the certificate is the problem and a new key is worth trying. If not, the cause was specific to that one file.
 
-**What 1.2.0 changes, as hygiene only.** Google tells developers to use permissions only for their intended purpose. `USE_EXACT_ALARM` is reserved for alarm and calendar apps, so it is removed. The app now asks for `SCHEDULE_EXACT_ALARM` only, which you grant in Settings > Exact alarms. Without it Android may hold the alarm back and, on Android 12 and newer, may refuse to start the background run from it at all (the run is then listed as skipped), so allow it. Release APKs are signed with the v2 and v3 schemes (v1 is not used at minSdk 24), and the encrypted dependency-metadata block is no longer embedded. None of this is a guaranteed fix. The app still uses a foreground service, a boot receiver and a WebView with JavaScript, because the job needs them.
+**Hygiene since 1.2.0.** `USE_EXACT_ALARM` (reserved for alarm and calendar apps) was removed; the app asks for `SCHEDULE_EXACT_ALARM` only. Releases are signed with the v2 and v3 schemes, and the encrypted dependency-metadata block is no longer embedded. None of this is a guaranteed fix: the app still needs a foreground service, a boot receiver and a WebView with JavaScript.
 
 **If it still happens:**
+1. Compare the APK with the `.sha256` file on the release page.
+2. Tap "More details" on the warning, then "Install anyway".
+3. Appeal to Google at [support.google.com/googleplay/android-developer/contact/protectappeals](https://support.google.com/googleplay/android-developer/contact/protectappeals) with the package name `com.sxvuj.streaksaver`, the version and the signing certificate SHA-256 from the build job summary.
+4. [Open an issue](https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml) with your Android version and the exact wording of the warning.
 
-1. Check the download first: compare the APK with the `.sha256` file on the release page.
-2. Tap "More details" on the warning, then "Install anyway", or turn off scanning for this install.
-3. Report it to Google. The developer appeal form is at [support.google.com/googleplay/android-developer/contact/protectappeals](https://support.google.com/googleplay/android-developer/contact/protectappeals). Give the package name `com.sxvuj.streaksaver`, the release version and the signing certificate SHA-256 from the build job summary.
-4. Open an issue here with your Android version and the exact wording of the warning.
+**A separate mechanism in Indonesia.** Since 30 September 2026 Google's Android developer verification applies to users in Indonesia, Brazil, Singapore and Thailand: on certified devices, apps from unregistered developers can only be installed through adb or an advanced flow. That is a different block with a different message. See the [Android developer verification announcement](https://android-developers.googleblog.com/2026/06/android-developer-verification.html).
 
-Changing the signing key is a last resort. It stops every existing install from updating (users must export their list, uninstall and reinstall), so only do it after the test above points at the certificate.
+</details>
 
-**A separate mechanism in Indonesia.** Since 30 September 2026 Google's Android developer verification applies to users in Indonesia, Brazil, Singapore and Thailand: on certified devices, apps from unregistered developers can only be installed through adb or an advanced flow. That is a different block with a different message from "Harmful app blocked". Google offers free limited-distribution accounts for students and hobbyists (up to 20 devices). See the [Android developer verification announcement](https://android-developers.googleblog.com/2026/06/android-developer-verification.html).
+---
 
-## Disclaimer
+## 👤 Developer & Maintainer
 
-This app is for educational purposes. Use it responsibly and in line with TikTok's Terms of Service. Automating an account can lead to restrictions, and the authors are not responsible for any action taken against your account.
+**sxvuj**
+- GitHub: [@sxvuj](https://github.com/sxvuj)
+- Repository: [sxvuj/tiktok-streak-saver-rs](https://github.com/sxvuj/tiktok-streak-saver-rs)
+- Bugs and ideas: [Issues](https://github.com/sxvuj/tiktok-streak-saver-rs/issues)
 
-## Privacy
+---
 
-There are no analytics, ads or developer-owned servers in this project. The app talks to TikTok through its WebView, and your friends list, settings and history stay in the app's private storage on your device. Auto backup is disabled in the manifest.
+## 🙏 Acknowledgements & Credits
 
-## License and credits
+- **[Jon2G/TiktokStreakSaver](https://github.com/Jon2G/TiktokStreakSaver):** the original app this project is based on, including the TikTok automation scripts and the behavior the Rust core reproduces.
+- **[eulfn/streak-tiktok](https://github.com/eulfn/streak-tiktok):** the multi-page redesign and stability work the upstream app builds on.
+- **[RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver):** the login guard and inbox viewport fixes ported upstream.
+- **[erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything):** the parity-first Android JNI profile used to structure the port.
+- **[Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex):** the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The visual design follows the Fitbit (Google Health) app; no assets from it are included.
+- **[Akshayykadam/PixelBoard](https://github.com/Akshayykadam/PixelBoard):** the README layout this page follows.
 
-Released under the [MIT License](LICENSE). The original work is copyright (c) 2024 jon2g and the Rust rewrite is copyright (c) 2026 sxvuj
+---
 
-- [Jon2G/TiktokStreakSaver](https://github.com/Jon2G/TiktokStreakSaver): the original app this project is based on, including the TikTok automation scripts and the behavior the Rust core reproduces.
-- [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex): the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The app ships rounded static instances (ROND 100) made with `scripts/make-fonts.py`. The visual design follows the Fitbit (Google Health) app, and no assets from it are included.
-- [eulfn/streak-tiktok](https://github.com/eulfn/streak-tiktok): the multi-page redesign and stability work that the upstream app builds on.
-- [RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver): the login guard and inbox viewport fixes ported upstream.
-- [erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything): the parity-first Android JNI profile used to structure the port.
+## ⚖️ Legal Disclaimer
+
+> [!CAUTION]
+> Streak Saver RS automates your own TikTok account. Read this before using it.
+
+1. **Educational project.** This app is provided for educational purposes, as is, without warranty of any kind.
+2. **Not affiliated.** It is not affiliated with, endorsed by or connected to TikTok, ByteDance or Google.
+3. **Terms of Service.** Automating an account may break TikTok's Terms of Service and can lead to restrictions. Use it responsibly and at your own risk.
+4. **No liability.** The authors are not responsible for any action taken against your account or for lost streaks.
+5. **Your data stays yours.** The app has no analytics, ads or servers of its own. It talks only to TikTok (through its WebView) and to GitHub (for the update check).
+6. **License.** Released under the [MIT License](LICENSE). The original work is copyright (c) 2024 jon2g and the Rust rewrite is copyright (c) 2026 sxvuj.
+
+---
+
+<div align="center">
+<sub>Made with 🦀 Rust and 💙 Jetpack Compose · If it saved a streak, a ⭐ helps others find it.</sub>
+</div>
