@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Original app (Jon2G/TiktokStreakSaver)
+    url: https://github.com/Jon2G/TiktokStreakSaver
+    about: Problems with the original .NET app belong there.

@@ -3,7 +3,7 @@ package com.sxvuj.streaksaver.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.sxvuj.streaksaver.data.DebugLog
 import com.sxvuj.streaksaver.service.Scheduler
 
 /**
@@ -12,6 +12,7 @@ import com.sxvuj.streaksaver.service.Scheduler
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        DebugLog.i("BootReceiver", "Restoring the schedule after ${intent.action}")
         try {
             when (intent.action) {
                 Intent.ACTION_BOOT_COMPLETED,
@@ -19,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
                 Intent.ACTION_TIMEZONE_CHANGED -> Scheduler.restore(context.applicationContext, recompute = true)
             }
         } catch (e: Exception) {
-            Log.e("BootReceiver", "Could not restore the schedule", e)
+            DebugLog.e("BootReceiver", "Could not restore the schedule", e)
         }
     }
 }

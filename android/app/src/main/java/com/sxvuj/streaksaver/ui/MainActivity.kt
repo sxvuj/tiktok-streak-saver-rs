@@ -10,6 +10,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import android.os.SystemClock
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -119,6 +134,7 @@ private const val EDITOR = -1
 private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editingMessages by rememberSaveable { mutableStateOf(false) }
+    var showLog by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -127,85 +143,147 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
         }
     }
 
+    // One entrance tracker per screen, kept here so it outlives the screen: every tab plays its
+    // staggered entrance (and its count-ups) once, and is shown at once when you come back to it.
+    val trackers = remember { HashMap<Int, EntranceTracker>() }
+    val visited = remember { HashSet<Int>() }
+    // Taps that come faster than a transition can finish switch screens without animation stacking.
+    val lastSwitch = remember { longArrayOf(0L) }
+    var rapid by remember { mutableStateOf(false) }
+
+    fun go(index: Int) {
+        if (index == tab) return
+        val t = SystemClock.uptimeMillis()
+        rapid = t - lastSwitch[0] < RAPID_TAP_MS
+        lastSwitch[0] = t
+        tab = index
+    }
+
     LaunchedEffect(Unit) {
-        model.messages.collect { text ->
+        // collectLatest: a new message replaces the one on screen right away. With collect, quick
+        // taps queued snackbars that kept popping up one after another for many seconds.
+        model.messages.collectLatest { text ->
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(text)
         }
     }
     // The message editor handles its own back press (it asks before dropping unsaved edits).
-    BackHandler(enabled = tab != 0 && !editingMessages) { tab = 0 }
+    BackHandler(enabled = tab != 0 && !editingMessages) { go(0) }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            // The bar slides away while the editor is open and springs back afterwards.
-            AnimatedVisibility(
-                visible = !editingMessages,
-                enter = slideInVertically(Motion.offsetSpec) { it } + fadeIn(),
-                exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
-            ) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    TABS.forEachIndexed { index, item ->
-                        val selected = tab == index
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { tab = index },
-                            icon = { NavIcon(item, selected) },
-                            label = {
-                                Text(
-                                    item.title,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
+    // Display cutouts (notches, punch holes) are kept clear too, not only the system bars, so no text
+    // slides under a cutout in landscape or on phones whose cutout is taller than the status bar.
+    val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = safeInsets,
+            bottomBar = {
+                // The bar slides away while the editor is open and springs back afterwards.
+                AnimatedVisibility(
+                    visible = !editingMessages,
+                    enter = slideInVertically(Motion.offsetSpec) { it } + fadeIn(),
+                    exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
+                ) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        windowInsets = NavigationBarDefaults.windowInsets.union(
+                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        ),
+                    ) {
+                        TABS.forEachIndexed { index, item ->
+                            val selected = tab == index
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { go(index) },
+                                icon = { NavIcon(item, selected) },
+                                label = {
+                                    Text(
+                                        item.title,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
+            // for it itself. consumeWindowInsets stops the bottom bar height from being counted twice.
+            val content = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
+            val destination = if (editingMessages) EDITOR else tab
+            AnimatedContent(
+                targetState = destination,
+                modifier = content,
+                transitionSpec = {
+                    when {
+                        targetState == EDITOR -> sharedAxisX(forward = true)
+                        initialState == EDITOR -> sharedAxisX(forward = false)
+                        rapid -> quickSwap()
+                        else -> fadeThrough()
+                    }
+                },
+                label = "screen",
+            ) { screen ->
+                val fill = Modifier.fillMaxSize()
+                val firstVisit = remember { visited.add(screen) }
+                CompositionLocalProvider(
+                    LocalEntranceTracker provides trackers.getOrPut(screen) { EntranceTracker() },
+                    LocalPlayIntro provides firstVisit,
+                ) {
+                    when (screen) {
+                        EDITOR -> MessagesScreen(model, onClose = { editingMessages = false }, modifier = fill)
+                        0 -> HomeScreen(model, now, onLogin, onOpenUrl, onEditMessages = { editingMessages = true }, modifier = fill)
+                        1 -> FriendsScreen(model, now, fill)
+                        2 -> HistoryScreen(model, now, fill)
+                        else -> SettingsScreen(
+                            model, now, onLogin, onOpenUrl,
+                            onEditMessages = { editingMessages = true },
+                            onOpenLog = { showLog = true },
+                            modifier = fill,
                         )
                     }
                 }
             }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
-        // for it itself. consumeWindowInsets stops the bottom bar height from being counted twice.
-        val content = Modifier
-            .padding(padding)
-            .consumeWindowInsets(padding)
-            .imePadding()
-        val destination = if (editingMessages) EDITOR else tab
-        AnimatedContent(
-            targetState = destination,
-            modifier = content,
-            transitionSpec = {
-                when {
-                    targetState == EDITOR -> sharedAxisX(forward = true)
-                    initialState == EDITOR -> sharedAxisX(forward = false)
-                    else -> fadeThrough()
-                }
-            },
-            label = "screen",
-        ) { screen ->
-            val fill = Modifier.fillMaxSize()
-            when (screen) {
-                EDITOR -> MessagesScreen(model, onClose = { editingMessages = false }, modifier = fill)
-                0 -> HomeScreen(model, now, onLogin, onOpenUrl, onEditMessages = { editingMessages = true }, modifier = fill)
-                1 -> FriendsScreen(model, now, fill)
-                2 -> HistoryScreen(model, now, fill)
-                else -> SettingsScreen(
-                    model, now, onLogin, onOpenUrl,
-                    onEditMessages = { editingMessages = true },
-                    modifier = fill,
-                )
-            }
+        }
+
+        // Stats for nerds: a small floating panel over every screen, dragged out of the way by hand.
+        AnimatedVisibility(
+            visible = model.nerdStats,
+            enter = fadeIn() + scaleIn(Motion.fastSpatial(), initialScale = 0.9f),
+            exit = fadeOut() + scaleOut(Motion.fastEffects(), targetScale = 0.9f),
+        ) {
+            NerdOverlay(
+                model = model,
+                onOpenLog = { showLog = true },
+                onClose = { model.updateNerdStats(false) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            )
         }
     }
+
+    if (showLog) {
+        LogSheet(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
+    }
 }
+
+/** Two tab taps closer together than this count as "hopping": the second one skips the transition. */
+private const val RAPID_TAP_MS = 350L
 
 /** Swaps outlined for rounded when selected, with a quick squash-and-bounce pop. */
 @Composable

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.sxvuj.streaksaver.ui
 
@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +33,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +81,7 @@ fun SettingsScreen(
     onLogin: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onEditMessages: () -> Unit,
+    onOpenLog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui = model.ui
@@ -138,7 +144,10 @@ fun SettingsScreen(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { pickingTime = true },
+                                    .bleedX(RowBleed)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable { pickingTime = true }
+                                    .padding(horizontal = RowBleed, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -275,7 +284,14 @@ fun SettingsScreen(
             modifier = Modifier.entrance(5, entrance),
         )
 
-        SectionCard(title = "About", modifier = Modifier.entrance(6, entrance)) {
+        NerdStatsCard(
+            model = model,
+            onOpenLog = onOpenLog,
+            onOpenUrl = onOpenUrl,
+            modifier = Modifier.entrance(6, entrance),
+        )
+
+        SectionCard(title = "About", modifier = Modifier.entrance(7, entrance)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Streak Saver RS", style = MaterialTheme.typography.titleMedium)
@@ -312,7 +328,7 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onOpenUrl(REPO_URL) }) {
                     Text("Source code", style = MaterialTheme.typography.labelLarge)
                 }
@@ -513,13 +529,34 @@ private fun SessionCard(
             }
             IconButton(onClick = onEditName) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Filled, colored pills: the old outlined ones had no fill and nearly vanished on the teal card.
+        // FlowRow puts the second button on its own line when both do not fit.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (session.valid) {
-                PillOutlinedButton("Verify", onClick = onVerify)
-                PillOutlinedButton("Log out", onClick = onLogout)
+                PillButton(
+                    "Verify",
+                    onClick = onVerify,
+                    icon = Icons.Rounded.CheckCircle,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Fit.colors.teal,
+                        contentColor = Fit.colors.onTeal,
+                    ),
+                )
+                PillButton(
+                    "Log out",
+                    onClick = onLogout,
+                    icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                    ),
+                )
             } else {
                 PillButton("Log in to TikTok", onClick = onLogin)
-                PillOutlinedButton("Check again", onClick = onVerify)
+                PillTonalButton("Check again", onClick = onVerify, icon = Icons.Rounded.Refresh)
             }
         }
     }

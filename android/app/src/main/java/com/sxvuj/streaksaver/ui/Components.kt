@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.sxvuj.streaksaver.ui
 
 import androidx.compose.animation.AnimatedContent
@@ -14,6 +16,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,12 +25,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,10 +70,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -139,6 +147,30 @@ fun SectionCard(
     }
 }
 
+/**
+ * Widens an element by [amount] on both sides without moving its content. Tappable rows use it so
+ * their rounded press highlight reaches into the card padding while their text stays lined up with
+ * the card title. Before, the rows clipped to a rounded shape with no side padding, so the corners
+ * cut into the first letters of titles and the edge of the switch.
+ */
+fun Modifier.bleedX(amount: Dp): Modifier = layout { measurable, constraints ->
+    val px = amount.roundToPx()
+    if (!constraints.hasBoundedWidth) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    val wide = constraints.copy(
+        minWidth = constraints.minWidth + 2 * px,
+        maxWidth = constraints.maxWidth + 2 * px,
+    )
+    val placeable = measurable.measure(wide)
+    val width = (placeable.width - 2 * px).coerceIn(constraints.minWidth, constraints.maxWidth)
+    layout(width, placeable.height) { placeable.place(-px, 0) }
+}
+
+/** How far tappable rows reach into the card padding (cards have 20 dp of it). */
+val RowBleed = 12.dp
+
 /** A settings row with a bold title, an optional explanation and a switch. */
 @Composable
 fun SwitchRow(
@@ -152,9 +184,10 @@ fun SwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .bleedX(RowBleed)
             .clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = RowBleed, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -185,9 +218,10 @@ fun ActionRow(
     Row(
         modifier
             .fillMaxWidth()
+            .bleedX(RowBleed)
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = RowBleed, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -358,7 +392,8 @@ fun AnimatedNumberText(
         return
     }
     val suffix = match.groupValues[2]
-    val shown = remember { Animatable(0f) }
+    val intro = LocalPlayIntro.current
+    val shown = remember { Animatable(if (intro) 0f else target.toFloat()) }
     LaunchedEffect(target) {
         shown.animateTo(target.toFloat(), tween(durationMillis = 900, easing = Motion.EmphasizedDecelerate))
     }
@@ -384,7 +419,7 @@ private fun PillLabel(text: String, icon: ImageVector?) {
     }
     // "Check" to "Checking", "Stop" to "Stopping": the new label rolls in and the pill resizes smoothly.
     AnimatedContent(targetState = text, transitionSpec = { rollingText() }, label = "pillLabel") { label ->
-        Text(label, fontWeight = FontWeight.ExtraBold)
+        Text(label, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -402,7 +437,7 @@ fun PillButton(
         onClick = onClick,
         modifier = modifier
             .pressScale(source)
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         enabled = enabled,
         shape = CircleShape,
         colors = colors ?: ButtonDefaults.buttonColors(),
@@ -424,7 +459,7 @@ fun PillTonalButton(
         onClick = onClick,
         modifier = modifier
             .pressScale(source)
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         enabled = enabled,
         shape = CircleShape,
         contentPadding = PillPadding,
@@ -445,9 +480,16 @@ fun PillOutlinedButton(
         onClick = onClick,
         modifier = modifier
             .pressScale(source)
-            .height(52.dp),
+            .heightIn(min = 52.dp),
         enabled = enabled,
         shape = CircleShape,
+        // A tinted outline and label, so the button reads as a button on colored cards too.
+        border = BorderStroke(
+            1.5.dp,
+            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         contentPadding = PillPadding,
         interactionSource = source,
     ) { PillLabel(text, icon) }
@@ -471,13 +513,18 @@ fun GaugeRing(
     content: @Composable () -> Unit,
 ) {
     val target = progress.coerceIn(0f, 1f)
-    val sweep = remember { Animatable(0f) }
+    val intro = LocalPlayIntro.current
+    val sweep = remember { Animatable(if (intro) 0f else target) }
     LaunchedEffect(target) {
         sweep.animateTo(target, spring(dampingRatio = 0.85f, stiffness = 60f))
     }
     val pop = remember { Animatable(1f) }
+    // A screen shown again does not celebrate a 100% it already celebrated.
+    val firstPop = remember { booleanArrayOf(true) }
     LaunchedEffect(target >= 1f) {
-        if (target >= 1f) {
+        val skip = firstPop[0] && !intro
+        firstPop[0] = false
+        if (target >= 1f && !skip) {
             delay(500)
             pop.animateTo(1.06f, Motion.fastEffects())
             pop.animateTo(1f, Motion.bouncy())
@@ -612,7 +659,11 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+        // Wraps onto a second line on narrow screens instead of squeezing the buttons.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { actions() }
     }
 }
 

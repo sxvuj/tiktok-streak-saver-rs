@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.sxvuj.streaksaver.data.DebugLog
 import com.sxvuj.streaksaver.data.StreakRepo
 import com.sxvuj.streaksaver.receiver.AlarmReceiver
 
@@ -90,6 +91,8 @@ object Scheduler {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
         }
         StreakRepo(app).setNextRun(triggerAtMs)
+        val exact = if (canScheduleExact(app)) "exact" else "inexact"
+        DebugLog.i("Scheduler", "Next run armed for ${java.util.Date(triggerAtMs)} ($exact alarm)")
     }
 
     /** Cancels the alarm and forgets the stored next run. */
@@ -102,6 +105,7 @@ object Scheduler {
         }
         StreakRepo(app).setNextRun(0L)
         setSlotMs(app, 0L)
+        DebugLog.i("Scheduler", "Schedule cancelled")
     }
 
     /**

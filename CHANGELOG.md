@@ -3,6 +3,28 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-01
+
+Smoother motion, layout fixes, colored session buttons, a "Stats for nerds" panel with one-tap bug reports, and a fully documented README with emulator screenshots.
+
+### Added
+- **Stats for nerds** (Settings > Stats for nerds). A floating panel over every screen with frame rate, slowest frame and jank, memory, run progress, session, schedule and the last lines of the live app log. Drag it anywhere, collapse it, or open the full log.
+- **Live log.** The whole log of the session in a sheet that follows new lines, with a warnings-and-errors filter, Copy and Clear. Everything the run service, the scheduler, the receivers and the TikTok page script report ends up here.
+- **Send logs.** Writes one text file with device details, app settings, recorded crashes, the app log (including earlier sessions and background runs) and this app's logcat, and opens the share sheet with it attached. It never contains your TikTok login or cookies.
+- **Report a bug** opens a GitHub issue form with the app version, Android version and phone already filled in.
+- Crashes are written to the log before the app closes, so the next report includes them.
+- README screenshots are taken by CI on an emulator with made-up demo data (`scripts/screenshots/`). The demo mode only exists in debug builds.
+
+### Fixed
+- **Lag when tapping fast.** Every tab switch rebuilt the screen and replayed all card entrances, count-ups and the gauge sweep, and taps faster than a transition stacked several screens on top of each other. Each tab now animates in once; coming back shows it right away, and quick tab hopping swaps screens without stacking transitions.
+- Switches, the chat order and the interval stepper answer the tap at once instead of after a disk round trip. Pressing + quickly no longer loses steps, and quick toggles are stored in order.
+- Snackbars no longer queue up for many seconds after several quick taps: a new one replaces the old one.
+- A second tap on Check (updates) while a check runs no longer starts another one.
+- **Text cut off by rounded corners.** Settings rows clipped to a rounded shape with no side padding, so the corners shaved the first letters of titles and the edge of switches. Rows now keep their text clear of the corners.
+- Display cutouts (notches, punch holes) are kept clear, also in landscape.
+- Rows of buttons wrap onto a second line on narrow screens instead of squeezing a label until it is cut off, and pill buttons grow with large font sizes.
+- **Verify and Log out had no color.** They were unfilled outlined buttons on the teal session card. Verify is now a filled teal button and Log out a red-tinted one, both with icons. Outlined buttons elsewhere got a tinted outline.
+
 ## [1.3.2] - 2026-11-30
 
 Fixes friends being reported as "User not found in chat list" even though their username never changed.

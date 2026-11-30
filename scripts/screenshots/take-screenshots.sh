@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Takes the README screenshots on a running emulator.
+#
+# Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
+# switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
+# every screen in light and dark theme, plus the Stats for nerds panel and the live log.
+#
+# Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
+# Output: screenshots/*.png (override with SHOTS_OUT)
+set -u
+APK="$1"
+PKG=com.sxvuj.streaksaver
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="${SHOTS_OUT:-screenshots}"
+TMP="$(mktemp -d)"
+mkdir -p "$OUT"
+
+adb install -r "$APK" || { echo "install failed"; exit 1; }
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+
+# A tidy status bar: 10:30, full battery, full signal, no notification icons.
+adb shell settings put global sysui_demo_allowed 1
+demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
+demo enter
+demo clock -e hhmm 1030
+demo battery -e level 100 -e plugged false
+demo network -e wifi show -e level 4
+demo network -e mobile show -e datatype none -e level 4
+demo notifications -e visible false
+
+# Demo data goes in before the first launch, so the app starts with it.
+python3 "$HERE/make-demo-data.py" "$TMP/data"
+: > "$TMP/data/demo_mode"
+adb shell run-as "$PKG" mkdir -p files
+for f in "$TMP"/data/*; do
+  name="$(basename "$f")"
+  adb push "$f" "/data/local/tmp/$name" >/dev/null
+  adb shell chmod 644 "/data/local/tmp/$name"
+  adb shell run-as "$PKG" cp "/data/local/tmp/$name" "files/$name"
+done
+adb shell run-as "$PKG" ls -l files
+
+launch() {
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null
+  sleep 6
+  # Shows in the job log what is on screen, which is how a failed tap gets diagnosed.
+  dump && python3 - "$TMP/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+seen = []
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', xml):
+    if m.group(1) not in seen:
+        seen.append(m.group(1))
+print("on screen:", "; ".join(t[:40] for t in seen[:30]) or "(nothing)")
+PY
+}
+
+dump() {
+  local out
+  rm -f "$TMP/ui.xml"
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml
+    out="$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)"
+    adb pull /sdcard/ui.xml "$TMP/ui.xml" >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  echo "uiautomator dump failed: $out"
+  echo "focused window: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
+  : > "$TMP/ui.xml"
+  return 1
+}
+
+# Screen size, for the tab bar fallback below.
+read -r SCREEN_W SCREEN_H <<<"$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -n1)"
+echo "screen ${SCREEN_W}x${SCREEN_H}"
+
+# Opens tab $1 (0 to 3) by its label, or by its position in the bottom bar when the UI tree
+# cannot be read.
+tab() { # index label
+  tap "$2" && return 0
+  local x=$(( SCREEN_W * (2 * $1 + 1) / 8 ))
+  local y=$(( SCREEN_H * 93 / 100 ))
+  echo "tapping tab $1 at $x,$y"
+  adb shell input tap "$x" "$y"
+  sleep 1.5
+}
+
+shot() { # name
+  sleep 1.5
+  adb exec-out screencap -p > "$OUT/$1.png"
+  echo "shot $1 ($(wc -c < "$OUT/$1.png") bytes)"
+}
+
+# Taps the lowest element whose text (or content-desc) is exactly $1. Tab names also appear in
+# titles higher up, so the lowest match is the tab itself. Returns 1 if nothing matched.
+tap() { # text [attribute]
+  dump
+  local xy
+  xy="$(python3 - "$TMP/ui.xml" "$1" "${2:-text}" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+best = None
+pattern = r'<node[^>]*?%s="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % (sys.argv[3], re.escape(sys.argv[2]))
+for m in re.finditer(pattern, xml):
+    x1, y1, x2, y2 = map(int, m.groups())
+    if best is None or y1 > best[1]:
+        best = ((x1 + x2) // 2, (y1 + y2) // 2, y1)
+if best:
+    print(best[0], best[1])
+PY
+)"
+  if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
+  # shellcheck disable=SC2086
+  adb shell input tap $xy
+  sleep 1.5
+}
+
+# Scrolls down until $1 is on screen (up to 8 swipes).
+scroll_to() { # text
+  for _ in 1 2 3 4 5 6 7 8; do
+    dump
+    grep -q "text=\"$1\"" "$TMP/ui.xml" && return 0
+    adb shell input swipe 540 1700 540 1000 400
+    sleep 1
+  done
+  echo "could not find: $1"
+  return 1
+}
+
+capture_tabs() { # suffix
+  launch
+  shot "home$1"
+  tab 1 "Friends"; shot "friends$1"
+  tab 2 "History"; shot "history$1"
+  tab 3 "Settings"; shot "settings$1"
+}
+
+adb shell cmd uimode night no
+capture_tabs ""
+
+# The message editor, on its random list page.
+launch
+tab 3 "Settings"
+scroll_to "Edit messages" && tap "Edit messages" && tap "Random list" && shot "messages"
+
+# Stats for nerds: switch it on in Settings, then show the panel over Home and the full log.
+launch
+tab 3 "Settings"
+scroll_to "Live log"
+shot "settings-nerd"
+tap "Stats for nerds"
+sleep 2
+tab 0 "Today"
+sleep 3
+shot "nerd-overlay"
+tap "Open the full log" content-desc && sleep 2 && shot "live-log"
+adb shell input keyevent 4
+sleep 1
+# Switch it off again so the dark shots are clean.
+tap "Turn off stats for nerds" content-desc || true
+
+adb shell cmd uimode night yes
+sleep 2
+capture_tabs "-dark"
+adb shell cmd uimode night no
+
+demo exit
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $PKG" "$OUT/logcat.txt"; then
+  echo "FAIL: crash while taking screenshots"; exit 1
+fi
+ls -l "$OUT"
