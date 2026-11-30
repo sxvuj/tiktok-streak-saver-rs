@@ -277,6 +277,14 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+      # The same files as text in the job log, for tools that can read logs but not download
+      # artifacts. Lines start with SHOTS64: and join into a base64 tar.gz.
+      - name: Print screenshots as base64
+        if: always()
+        run: |
+          test -d screenshots || exit 0
+          tar czf shots.tgz screenshots
+          base64 -w 60000 shots.tgz | sed 's/^/SHOTS64:/'
 
   publish-release:
     # Version tags (v1.3.1 or 1.3.1), or a manual run with a release tag: attaches the APK to that

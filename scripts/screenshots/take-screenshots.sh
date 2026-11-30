@@ -44,11 +44,46 @@ launch() {
   adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null
   sleep 6
+  # Shows in the job log what is on screen, which is how a failed tap gets diagnosed.
+  dump && python3 - "$TMP/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+seen = []
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', xml):
+    if m.group(1) not in seen:
+        seen.append(m.group(1))
+print("on screen:", "; ".join(t[:40] for t in seen[:30]) or "(nothing)")
+PY
 }
 
 dump() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml "$TMP/ui.xml" >/dev/null 2>&1
+  local out
+  rm -f "$TMP/ui.xml"
+  for _ in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml
+    out="$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)"
+    adb pull /sdcard/ui.xml "$TMP/ui.xml" >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  echo "uiautomator dump failed: $out"
+  echo "focused window: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
+  : > "$TMP/ui.xml"
+  return 1
+}
+
+# Screen size, for the tab bar fallback below.
+read -r SCREEN_W SCREEN_H <<<"$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -n1)"
+echo "screen ${SCREEN_W}x${SCREEN_H}"
+
+# Opens tab $1 (0 to 3) by its label, or by its position in the bottom bar when the UI tree
+# cannot be read.
+tab() { # index label
+  tap "$2" && return 0
+  local x=$(( SCREEN_W * (2 * $1 + 1) / 8 ))
+  local y=$(( SCREEN_H * 93 / 100 ))
+  echo "tapping tab $1 at $x,$y"
+  adb shell input tap "$x" "$y"
+  sleep 1.5
 }
 
 shot() { # name
@@ -96,9 +131,9 @@ scroll_to() { # text
 capture_tabs() { # suffix
   launch
   shot "home$1"
-  tap "Friends" && shot "friends$1"
-  tap "History" && shot "history$1"
-  tap "Settings" && shot "settings$1"
+  tab 1 "Friends"; shot "friends$1"
+  tab 2 "History"; shot "history$1"
+  tab 3 "Settings"; shot "settings$1"
 }
 
 adb shell cmd uimode night no
@@ -106,17 +141,17 @@ capture_tabs ""
 
 # The message editor, on its random list page.
 launch
-tap "Settings"
+tab 3 "Settings"
 scroll_to "Edit messages" && tap "Edit messages" && tap "Random list" && shot "messages"
 
 # Stats for nerds: switch it on in Settings, then show the panel over Home and the full log.
 launch
-tap "Settings"
+tab 3 "Settings"
 scroll_to "Live log"
 shot "settings-nerd"
 tap "Stats for nerds"
 sleep 2
-tap "Today"
+tab 0 "Today"
 sleep 3
 shot "nerd-overlay"
 tap "Open the full log" content-desc && sleep 2 && shot "live-log"
