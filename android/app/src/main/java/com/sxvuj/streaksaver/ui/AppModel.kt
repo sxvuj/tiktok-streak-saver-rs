@@ -14,6 +14,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sxvuj.streaksaver.data.Chat
 import com.sxvuj.streaksaver.data.Dashboard
+import com.sxvuj.streaksaver.data.DebugLog
+import com.sxvuj.streaksaver.data.DemoMode
 import com.sxvuj.streaksaver.data.HistoryStats
 import com.sxvuj.streaksaver.data.ImportResult
 import com.sxvuj.streaksaver.data.RandomMessages
@@ -34,6 +36,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -60,6 +64,19 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     private val repo = StreakRepo(app)
     private var refreshJob: Job? = null
 
+    /**
+     * Writes go through one lock so quick taps (a switch flipped twice, the interval stepper) are
+     * stored in order instead of racing each other on the IO pool.
+     */
+    private val writeLock = Mutex()
+
+    /**
+     * Writes that already changed [ui] optimistically but are not on disk yet. A refresh that
+     * finishes in between would show the old value for a moment, so it is dropped; the refresh after
+     * the last write brings the screen in line with what is stored.
+     */
+    private var pendingWrites = 0
+
     var ui by mutableStateOf(UiData())
         private set
 
@@ -75,6 +92,17 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun updateDynamicColor(on: Boolean) {
         dynamicColor = on
         uiPrefs.edit().putBoolean(KEY_DYNAMIC_COLOR, on).apply()
+        DebugLog.i(TAG, "Dynamic color ${if (on) "on" else "off"}")
+    }
+
+    /** "Stats for nerds": the live panel with frame rate, memory, run state and the app log. */
+    var nerdStats by mutableStateOf(uiPrefs.getBoolean(KEY_NERD_STATS, false))
+        private set
+
+    fun updateNerdStats(on: Boolean) {
+        nerdStats = on
+        uiPrefs.edit().putBoolean(KEY_NERD_STATS, on).apply()
+        DebugLog.i(TAG, "Stats for nerds ${if (on) "on" else "off"}")
     }
 
     private val messageFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -106,6 +134,32 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         messageFlow.tryEmit(text)
     }
 
+    /** Shows a snackbar from outside the model (the log sharing helpers). */
+    fun showMessage(text: String) = say(text)
+
+    /** Runs a storage write under [writeLock] on the IO pool. */
+    private suspend fun <T> io(block: () -> T): T = writeLock.withLock { withContext(Dispatchers.IO) { block() } }
+
+    /**
+     * Applies [optimistic] to the screen at once, stores the change with [write] and refreshes. The
+     * screen answers the tap immediately instead of waiting for the disk round trip.
+     */
+    private fun writeOptimistic(optimistic: (UiData) -> UiData, write: () -> Unit) {
+        ui = optimistic(ui)
+        pendingWrites++
+        viewModelScope.launch {
+            try {
+                io(write)
+            } catch (e: Exception) {
+                DebugLog.e(TAG, "Could not save a change", e)
+                say("Could not save the change")
+            } finally {
+                pendingWrites--
+            }
+            refresh()
+        }
+    }
+
     // --- Loading ---------------------------------------------------------------------------------
 
     fun refresh() {
@@ -113,11 +167,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         refreshJob = viewModelScope.launch {
             val cookieOk = hasSessionCookie()
             val data = withContext(Dispatchers.IO) { load(cookieOk) }
+            if (pendingWrites > 0) return@launch
             ui = data.copy(update = ui.update, updateChecking = ui.updateChecking)
         }
     }
 
-    private fun hasSessionCookie(): Boolean = try {
+    private fun hasSessionCookie(): Boolean = if (DemoMode.on(app)) true else try {
         RustCore.hasValidSessionCookie(CookieManager.getInstance().getCookie("https://www.tiktok.com").orEmpty())
     } catch (e: Exception) {
         true // no WebView on this device: do not claim the user was logged out
@@ -160,6 +215,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun runNow(ids: List<String> = emptyList()) {
         if (RunStatus.state.value.running) return
+        DebugLog.i(TAG, "Run now tapped${if (ids.isNotEmpty()) " (retry ${ids.size} failed chats)" else ""}")
         if (!ui.session.valid) {
             say("Log in to TikTok first (Settings tab).")
             return
@@ -171,11 +227,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             StreakService.start(app, ids, manual = true)
         } catch (e: Exception) {
+            DebugLog.e(TAG, "Could not start the run", e)
             say("Android would not start the run: ${e.message ?: "unknown reason"}")
         }
     }
 
     fun stopRun() {
+        DebugLog.i(TAG, "Stop tapped")
         StreakService.requestStop(app)
     }
 
@@ -192,7 +250,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun addChat(name: String, displayName: String, isGroup: Boolean) {
         if (!idleOrSay()) return
         viewModelScope.launch {
-            val reply = withContext(Dispatchers.IO) { repo.addChat(name.trim(), displayName.trim(), isGroup) }
+            val reply = io { repo.addChat(name.trim(), displayName.trim(), isGroup) }
             say(if (reply.ok) "Added ${name.trim()}" else reply.error)
             refresh()
         }
@@ -201,7 +259,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun editChat(id: String, name: String, displayName: String) {
         if (!idleOrSay()) return
         viewModelScope.launch {
-            val reply = withContext(Dispatchers.IO) { repo.editChat(id, name.trim(), displayName.trim()) }
+            val reply = io { repo.editChat(id, name.trim(), displayName.trim()) }
             if (!reply.ok) say(reply.error)
             refresh()
         }
@@ -210,7 +268,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun deleteChat(id: String) {
         if (!idleOrSay()) return
         viewModelScope.launch {
-            val reply = withContext(Dispatchers.IO) { repo.deleteChat(id) }
+            val reply = io { repo.deleteChat(id) }
             say(if (reply.ok) "Removed" else reply.error)
             refresh()
         }
@@ -218,17 +276,18 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun setChatEnabled(id: String, enabled: Boolean) {
         if (!idleOrSay()) return
-        viewModelScope.launch {
-            val reply = withContext(Dispatchers.IO) { repo.setChatEnabled(id, enabled) }
+        writeOptimistic(
+            optimistic = { data -> data.copy(chats = data.chats.map { if (it.id == id) it.copy(enabled = enabled) else it }) },
+        ) {
+            val reply = repo.setChatEnabled(id, enabled)
             if (!reply.ok) say(reply.error)
-            refresh()
         }
     }
 
     fun setAllEnabled(isGroup: Boolean, enabled: Boolean) {
         if (!idleOrSay()) return
         viewModelScope.launch {
-            val changed = withContext(Dispatchers.IO) { repo.setAllEnabled(isGroup, enabled) }
+            val changed = io { repo.setAllEnabled(isGroup, enabled) }
             val noun = if (isGroup) "groups" else "friends"
             say(if (changed == 0) "All $noun were already ${if (enabled) "on" else "off"}" else "${if (enabled) "Turned on" else "Turned off"} $changed $noun")
             refresh()
@@ -238,7 +297,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun clearChats() {
         if (!idleOrSay()) return
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { repo.clearChats() }
+            val ok = io { repo.clearChats() }
             say(if (ok) "Removed all friends and groups" else "Could not clear the list")
             refresh()
         }
@@ -258,7 +317,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 say("Could not read that file")
                 return@launch
             }
-            val reply = withContext(Dispatchers.IO) { repo.importChats(text) }
+            val reply = io { repo.importChats(text) }
+            DebugLog.i(TAG, "Import finished: ok=${reply.ok}${if (reply.ok) "" else ", ${reply.error}"}")
             val report = reply.obj?.let { ImportResult.from(it) }
             say(
                 when {
@@ -284,7 +344,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun clearHistory() {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { repo.clearHistory() }
+            val ok = io { repo.clearHistory() }
             say(if (ok) "History cleared" else "Could not clear history")
             refresh()
         }
@@ -310,13 +370,15 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     // --- Settings --------------------------------------------------------------------------------
 
-    private fun change(rearm: Boolean = false, edit: (JSONObject) -> Unit) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                repo.updateSettings(edit)
-                if (rearm && repo.settings().scheduled && ui.session.valid) Scheduler.rearmAfterSettingsChange(app)
-            }
-            refresh()
+    private fun change(
+        rearm: Boolean = false,
+        optimistic: (Settings) -> Settings = { it },
+        edit: (JSONObject) -> Unit,
+    ) {
+        val sessionValid = ui.session.valid
+        writeOptimistic(optimistic = { it.copy(settings = optimistic(it.settings)) }) {
+            repo.updateSettings(edit)
+            if (rearm && repo.settings().scheduled && sessionValid) Scheduler.rearmAfterSettingsChange(app)
         }
     }
 
@@ -328,7 +390,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
      */
     fun saveRandomMessages(messages: List<String>, onDone: (List<String>) -> Unit = {}) {
         viewModelScope.launch {
-            val reply = withContext(Dispatchers.IO) { repo.saveRandomMessages(messages) }
+            val reply = io { repo.saveRandomMessages(messages) }
             val saved = reply.obj?.let { SavedMessages.from(it) }
             if (!reply.ok || saved == null) {
                 say("Could not save the messages: ${reply.error.ifBlank { "unknown error" }}")
@@ -349,7 +411,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /** Puts the built-in phrases back. [onDone] gets them. */
     fun resetRandomMessages(onDone: (List<String>) -> Unit = {}) {
         viewModelScope.launch {
-            val restored = withContext(Dispatchers.IO) {
+            val restored = io {
                 if (repo.resetRandomMessages()) repo.randomMessages() else null
             }
             if (restored == null) {
@@ -362,44 +424,63 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setRandomize(on: Boolean) = change { it.put("randomize_normal_messages", on) }
-
-    fun setSkipUnreachable(on: Boolean) = change { it.put("skip_unreachable_users", on) }
-
-    fun setPriority(value: String) = change { it.put("chat_priority", RustCore.normalizeChatPriority(value)) }
-
-    fun setBatteryLow(on: Boolean) = change { it.put("send_on_battery_low", on) }
-
-    fun setUseFixedTime(on: Boolean) = change(rearm = true) { it.put("use_fixed_time", on) }
-
-    fun setFixedTime(hour: Int, minute: Int) = change(rearm = true) {
-        it.put("fixed_time_hour", hour.coerceIn(0, 23))
-        it.put("fixed_time_minute", minute.coerceIn(0, 59))
+    fun setRandomize(on: Boolean) = change(optimistic = { it.copy(randomize = on) }) {
+        it.put("randomize_normal_messages", on)
     }
 
-    fun setInterval(hours: Int) = change(rearm = true) { it.put("interval_hours", hours.coerceIn(1, 23)) }
+    fun setSkipUnreachable(on: Boolean) = change(optimistic = { it.copy(skipUnreachable = on) }) {
+        it.put("skip_unreachable_users", on)
+    }
+
+    fun setPriority(value: String) {
+        val normalized = RustCore.normalizeChatPriority(value)
+        change(optimistic = { it.copy(chatPriority = normalized) }) { it.put("chat_priority", normalized) }
+    }
+
+    fun setBatteryLow(on: Boolean) = change(optimistic = { it.copy(sendOnBatteryLow = on) }) {
+        it.put("send_on_battery_low", on)
+    }
+
+    fun setUseFixedTime(on: Boolean) = change(rearm = true, optimistic = { it.copy(useFixedTime = on) }) {
+        it.put("use_fixed_time", on)
+    }
+
+    fun setFixedTime(hour: Int, minute: Int) {
+        val h = hour.coerceIn(0, 23)
+        val m = minute.coerceIn(0, 59)
+        DebugLog.i(TAG, "Fixed time set to ${formatClock(h, m)}")
+        change(rearm = true, optimistic = { it.copy(fixedHour = h, fixedMinute = m) }) {
+            it.put("fixed_time_hour", h)
+            it.put("fixed_time_minute", m)
+        }
+    }
+
+    fun setInterval(hours: Int) {
+        val clamped = hours.coerceIn(1, 23)
+        change(rearm = true, optimistic = { it.copy(intervalHours = clamped) }) { it.put("interval_hours", clamped) }
+    }
 
     fun setScheduled(on: Boolean) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                repo.updateSettings { it.put("is_scheduled", on) }
-                if (!on) {
-                    Scheduler.cancel(app)
-                } else if (ui.session.valid) {
-                    Scheduler.armFirstRun(app)
-                }
+        DebugLog.i(TAG, "Background automation ${if (on) "on" else "off"}")
+        val sessionValid = ui.session.valid
+        writeOptimistic(optimistic = { it.copy(settings = it.settings.copy(scheduled = on)) }) {
+            repo.updateSettings { it.put("is_scheduled", on) }
+            if (!on) {
+                Scheduler.cancel(app)
+            } else if (sessionValid) {
+                Scheduler.armFirstRun(app)
             }
-            if (on && !ui.session.valid) say("Automation is on. It starts as soon as you log in to TikTok.")
-            refresh()
         }
+        if (on && !sessionValid) say("Automation is on. It starts as soon as you log in to TikTok.")
     }
 
     // --- Session ---------------------------------------------------------------------------------
 
     fun onLoginResult(loggedIn: Boolean) {
+        DebugLog.i(TAG, if (loggedIn) "TikTok login finished" else "TikTok login cancelled")
         if (!loggedIn) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
+            io {
                 repo.updateSession(valid = true)
                 Scheduler.restore(app)
             }
@@ -412,7 +493,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun verifySession() {
         viewModelScope.launch {
             val cookieOk = hasSessionCookie()
-            withContext(Dispatchers.IO) { repo.updateSession(cookieOk) }
+            DebugLog.i(TAG, "Verify: session cookie ${if (cookieOk) "found" else "missing"}")
+            io { repo.updateSession(cookieOk) }
             say(if (cookieOk) "TikTok session cookie found" else "Not logged in to TikTok")
             refresh()
         }
@@ -422,12 +504,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val clean = name.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.updateSession(ui.session.valid, clean) }
+            val valid = ui.session.valid
+            io { repo.updateSession(valid, clean) }
             refresh()
         }
     }
 
     fun logout() {
+        DebugLog.i(TAG, "Logging out of TikTok")
         viewModelScope.launch {
             try {
                 CookieManager.getInstance().removeAllCookies(null)
@@ -436,7 +520,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 // No WebView to clear.
             }
-            withContext(Dispatchers.IO) {
+            io {
                 repo.updateSession(valid = false)
                 Scheduler.cancel(app)
             }
@@ -448,21 +532,48 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     // --- Updates ---------------------------------------------------------------------------------
 
     fun checkUpdate(silent: Boolean = false) {
+        // A second tap while a check is running would only fire another request and another snackbar.
+        if (ui.updateChecking) return
         viewModelScope.launch {
             ui = ui.copy(updateChecking = true)
             val result = withContext(Dispatchers.IO) { UpdateChecker.check(versionName) }
             ui = ui.copy(updateChecking = false)
             result.onSuccess { info ->
+                DebugLog.i(TAG, "Update check: latest ${info.latestVersion}, ${if (info.available) "update available" else "up to date"}")
                 ui = ui.copy(update = info)
                 if (!silent) say(if (info.available) "Version ${info.latestVersion} is available" else "You have the latest version")
             }
             result.onFailure {
+                DebugLog.w(TAG, "Update check failed: ${it.message}")
                 if (!silent) say("Could not check for updates: ${it.message ?: "no connection"}")
             }
         }
     }
 
+    // --- Diagnostics -----------------------------------------------------------------------------
+
+    /** A summary of settings and status for a bug report. Contains no login data. */
+    fun diagnostics(): String {
+        val s = ui.settings
+        val run = RunStatus.state.value
+        return buildString {
+            appendLine("Session: ${if (ui.session.valid) "logged in" else "logged out"}")
+            appendLine("Chats: ${ui.chats.count { !it.isGroup }} friends, ${ui.chats.count { it.isGroup }} groups, ${ui.chats.count { it.enabled }} turned on")
+            appendLine("Automation: ${if (s.scheduled) "on" else "off"}, " + if (s.useFixedTime) "daily at ${formatClock(s.fixedHour, s.fixedMinute)}" else "every ${s.intervalHours} h")
+            appendLine("Next run: ${s.nextRunMs?.takeIf { it > 0 }?.let { java.util.Date(it).toString() } ?: "none"}")
+            appendLine("Last run failed: ${s.lastRunFailed}${s.failureReason?.let { " ($it)" } ?: ""}")
+            appendLine("Messages: ${if (s.randomize) "random, ${ui.randomMessages.messages.size} in list" else "single"}, chat order ${s.chatPriority}, skip missing ${s.skipUnreachable}")
+            appendLine("Battery low run: ${s.sendOnBatteryLow}")
+            appendLine("Battery optimization ignored: ${ui.ignoringBatteryOptimizations}, exact alarms: ${ui.exactAlarmsAllowed}, notifications: ${ui.notificationsAllowed}")
+            appendLine("History: ${ui.stats.totalRuns} runs, ${ui.stats.sent} sent, ${ui.stats.failed} failed")
+            appendLine("Run now: ${if (run.running) "running ${run.index}/${run.total}" else "idle"}")
+            append("Dynamic color: $dynamicColor")
+        }
+    }
+
     private companion object {
+        const val TAG = "UI"
+        const val KEY_NERD_STATS = "nerd_stats"
         const val OVERDUE_MS = 5L * 60L * 1000L
         const val UI_PREFS = "ui_prefs"
         const val KEY_DYNAMIC_COLOR = "dynamic_color"

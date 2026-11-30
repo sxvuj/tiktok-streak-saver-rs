@@ -9,6 +9,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,6 +82,17 @@ fun fadeThrough(): ContentTransform = ContentTransform(
     sizeTransform = SizeTransform(clip = false),
 )
 
+/**
+ * For taps that come faster than [fadeThrough] can finish (hopping across tabs). The old screen is
+ * removed at once and the new one fades in quickly, so screens never pile up on top of each other
+ * and the app keeps up with the finger instead of queueing transitions.
+ */
+fun quickSwap(): ContentTransform = ContentTransform(
+    targetContentEnter = fadeIn(tween(120, easing = Motion.EmphasizedDecelerate)),
+    initialContentExit = fadeOut(snap()),
+    sizeTransform = null,
+)
+
 /** Material "shared axis X": used to go one level deeper (forward) and back again. */
 fun sharedAxisX(forward: Boolean): ContentTransform {
     val sign = if (forward) 1 else -1
@@ -127,8 +140,24 @@ class EntranceTracker {
     internal val played: MutableSet<Any> = HashSet()
 }
 
+/**
+ * The tracker of the screen being shown, provided by the app root so it outlives the screen. With
+ * it, a tab plays its staggered entrance once; coming back to the tab later shows it right away
+ * instead of replaying every card animation (which is what made fast tab hopping stutter).
+ */
+val LocalEntranceTracker = staticCompositionLocalOf<EntranceTracker?> { null }
+
+/**
+ * True the first time a screen is shown. Count-up numbers and gauge sweeps only play then; when the
+ * screen comes back they start at their value.
+ */
+val LocalPlayIntro = staticCompositionLocalOf { true }
+
 @Composable
-fun rememberEntrance(): EntranceTracker = remember { EntranceTracker() }
+fun rememberEntrance(): EntranceTracker {
+    val shared = LocalEntranceTracker.current
+    return shared ?: remember { EntranceTracker() }
+}
 
 /**
  * Staggered entrance: the element fades in, rises and grows into place, a little after the one

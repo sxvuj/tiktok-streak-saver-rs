@@ -199,6 +199,19 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
+      # A debug build of the same code, only for the README screenshots: debug builds let the
+      # screenshot script load demo data with `adb shell run-as`. Never published.
+      - name: Assemble debug APK for screenshots
+        if: env.RELEASE_TAG == ''
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE_TAG == ''
+        with:
+          name: StreakSaver-RS-debug-apk-screenshots-only
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
   android-smoke:
     # Boots an emulator, installs the APK and opens every tab. Catches native-library and
     # startup crashes that compiling alone cannot.
@@ -230,6 +243,39 @@ jobs:
         with:
           name: smoke-test-output
           path: smoke-out
+          if-no-files-found: ignore
+
+  screenshots:
+    # Fresh README screenshots from an emulator, with made-up demo data. Download the
+    # "screenshots" artifact and copy the PNGs into docs/screenshots to update the README.
+    if: github.ref_type != 'tag' && inputs.release_tag == ''
+    needs: android-apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: StreakSaver-RS-debug-apk-screenshots-only
+          path: dist-debug
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Take screenshots on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: ./scripts/screenshots/take-screenshots.sh dist-debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
           if-no-files-found: ignore
 
   publish-release:

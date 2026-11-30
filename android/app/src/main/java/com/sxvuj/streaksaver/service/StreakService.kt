@@ -11,7 +11,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.util.Log
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -21,6 +20,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.sxvuj.streaksaver.data.DebugLog
 import com.sxvuj.streaksaver.data.Reply
 import com.sxvuj.streaksaver.data.RunOutcome
 import com.sxvuj.streaksaver.data.StreakRepo
@@ -141,7 +141,7 @@ class StreakService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Android refused to start the foreground service", e)
+            DebugLog.e(TAG, "Android refused to start the foreground service", e)
             repo = StreakRepo(this)
             repo.recordSkippedRun("Android would not let the app run in the background.")
             Notifications.status(this, "Streak run skipped", "Android would not start the background run. Open the app and tap Run now.")
@@ -150,7 +150,10 @@ class StreakService : Service() {
             return START_NOT_STICKY
         }
 
-        if (runActive) return START_NOT_STICKY
+        if (runActive) {
+            DebugLog.w(TAG, "A run is already going, ignoring the new start")
+            return START_NOT_STICKY
+        }
 
         repo = StreakRepo(this)
         manual = intent?.getBooleanExtra(EXTRA_MANUAL, false) ?: false
@@ -171,6 +174,7 @@ class StreakService : Service() {
         activeToken = null
         generation++
         RunStatus.state.value = RunStatus.State(running = true, current = "Getting ready…")
+        DebugLog.i(TAG, "Run started (${if (manual) "manual" else "scheduled"}${if (targetedCsv.isNotBlank()) ", retry of ${targetedCsv.split(',').size} chats" else ""})")
         acquireWakeLock()
         main.postDelayed(deadline, RUN_DEADLINE_MS)
 
@@ -195,8 +199,12 @@ class StreakService : Service() {
         sessionOpen = true
 
         when (val step = Step.from(data)) {
-            is Step.Done -> finishRun()
+            is Step.Done -> {
+                DebugLog.i(TAG, "Nothing is due: every enabled chat was messaged recently")
+                finishRun()
+            }
             is Step.Inject -> {
+                DebugLog.i(TAG, "${step.total} chats planned for this run")
                 pendingStep = step
                 openMessagesPage()
             }
@@ -209,6 +217,7 @@ class StreakService : Service() {
         val widthPx = viewport?.optInt("width_px", 1920) ?: 1920
         val heightPx = viewport?.optInt("height_px", 1080) ?: 1080
         val gen = generation
+        DebugLog.d(TAG, "Opening TikTok messages in a ${widthPx}x${heightPx} headless WebView")
 
         val view = WebView(applicationContext)
         view.settings.javaScriptEnabled = true
@@ -225,6 +234,7 @@ class StreakService : Service() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (!runActive || pageHandled || gen != generation) return
                 val address = url.orEmpty()
+                DebugLog.d(TAG, "Page finished: ${address.substringBefore('?')}")
                 when {
                     address.contains("/login") -> {
                         repo.updateSession(valid = false)
@@ -247,6 +257,7 @@ class StreakService : Service() {
                 if (!runActive || pageHandled || gen != generation) return
                 if (request?.isForMainFrame == true) {
                     val message = "TikTok could not be loaded (${error?.description ?: "network error"})."
+                    DebugLog.w(TAG, message)
                     if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = "send_error")
                 }
             }
@@ -262,6 +273,7 @@ class StreakService : Service() {
         activeToken = token
         awaiting = step
         RunStatus.state.value = RunStatus.State(running = true, index = step.index, total = step.total, current = step.target)
+        DebugLog.i(TAG, "[${step.index}/${step.total}] Messaging ${step.target}")
         Notifications.updateRunProgress(this, "${step.index}/${step.total} · ${step.target}", step.index - 1, step.total)
         // The token is set in the same evaluation as the script, so the script reads its own token.
         webView?.evaluateJavascript("window.__streakToken='$token';\n${step.script}", null)
@@ -286,6 +298,7 @@ class StreakService : Service() {
      */
     private fun onSending(token: String) {
         if (!runActive || token != activeToken) return
+        DebugLog.d(TAG, "Pressing send")
         main.removeCallbacks(attemptLimit)
     }
 
@@ -298,16 +311,18 @@ class StreakService : Service() {
     private fun onAttemptTimeout(error: String) {
         val step = awaiting ?: return
         if (!runActive || activeToken == null) return
+        DebugLog.w(TAG, "${step.target}: $error")
         cancelActiveScript()
         handleCallback(step.target, success = false, error = error)
     }
 
     private fun onScriptResult(token: String, user: String, success: Boolean, error: String) {
         if (!runActive || token != activeToken) {
-            Log.d(TAG, "Ignoring a result from an old script ($user)")
+            DebugLog.d(TAG, "Ignoring a result from an old script ($user)")
             return
         }
         cancelActiveScript()
+        if (success) DebugLog.i(TAG, "Sent to $user") else DebugLog.w(TAG, "Failed for $user: $error")
         handleCallback(user, success, error)
     }
 
@@ -317,7 +332,7 @@ class StreakService : Service() {
         val reply = Reply.parse(RustCore.runCallbackJson(user, success, error))
         val data = reply.obj
         if (!reply.ok || data == null) {
-            Log.w(TAG, "Run state lost: ${reply.error}")
+            DebugLog.w(TAG, "Run state lost: ${reply.error}")
             finishRun()
             return
         }
@@ -338,6 +353,7 @@ class StreakService : Service() {
 
     private fun reloadThenInject(step: Step.Inject) {
         val view = webView ?: return inject(step)
+        DebugLog.d(TAG, "Reloading TikTok before the next chat")
         pendingStep = step
         pageHandled = false
         main.removeCallbacks(pageWatchdog)
@@ -390,6 +406,7 @@ class StreakService : Service() {
             }
         }
         val quiet = outcome != null && outcome.total == 0 && !manual && note == null
+        DebugLog.i(TAG, "Run finished: $text")
         if (!quiet) Notifications.status(this, "Streak Saver", text)
         cleanup()
     }
@@ -402,6 +419,7 @@ class StreakService : Service() {
             runCatching { RustCore.runFinishJson() }
         }
         repo.recordSkippedRun(message)
+        DebugLog.w(TAG, "Run skipped: $message")
 
         var tail = ""
         if (retryReason != null && repo.settings().scheduled) {
@@ -443,6 +461,7 @@ class StreakService : Service() {
 
     override fun onDestroy() {
         if (runActive) {
+            DebugLog.w(TAG, "Android stopped the service in the middle of a run")
             // The system took the service away mid-run. Counters were saved after every chat; keep the
             // history entry and make sure the next run is still armed.
             if (sessionOpen) {
@@ -460,13 +479,13 @@ class StreakService : Service() {
     private inner class Bridge(private val gen: Int) {
         @JavascriptInterface
         fun log(msg: String) {
-            Log.d("StreakJS", msg)
+            DebugLog.d("StreakJS", msg)
         }
 
         /** A log line from the script holding [token]; also counts as progress for the watchdog. */
         @JavascriptInterface
         fun logFor(token: String, msg: String) {
-            Log.d("StreakJS", msg)
+            DebugLog.d("StreakJS", msg)
             main.post { if (gen == generation) onProgress(token) }
         }
 
@@ -491,7 +510,7 @@ class StreakService : Service() {
          */
         @JavascriptInterface
         fun onMessageSent(userName: String, success: Boolean, errorMessage: String) {
-            Log.w(TAG, "Ignoring a callback without a token ($userName)")
+            DebugLog.w(TAG, "Ignoring a callback without a token ($userName)")
         }
     }
 
