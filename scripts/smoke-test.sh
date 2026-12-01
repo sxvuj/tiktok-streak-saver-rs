@@ -27,22 +27,11 @@ show() { # name
   python3 - "$OUT/$1.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
-# Content scrolls behind the floating bar and stays in the UI tree, so a plain text "Friends" can sit
-# lower than the tab. Prefer clickable nodes (the tab is one), then take the lowest.
-best = None
-for m in re.finditer(r'<node\b[^>]*?>', xml):
-    node = m.group(0)
-    if not re.search(r'(?:text|content-desc)="%s"' % re.escape(sys.argv[2]), node):
-        continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if not b:
-        continue
-    x1, y1, x2, y2 = map(int, b.groups())
-    key = ('clickable="true"' in node, y1)
-    if best is None or key > best[0]:
-        best = (key, (x1 + x2) // 2, (y1 + y2) // 2)
-if best:
-    print(best[1], best[2])
+seen = []
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', xml):
+    if m.group(1) not in seen:
+        seen.append(m.group(1))
+print("; ".join(t[:60] for t in seen) or "(nothing)")
 PY
 }
 
@@ -64,13 +53,22 @@ tap_text() { # xml-name text
   python3 - "$OUT/$1.xml" "$2" <<'PY' | { read -r x y && adb shell input tap "$x" "$y"; }
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
+# Content scrolls behind the floating bar and stays in the UI tree, so a plain text "Friends" can sit
+# lower than the tab. Prefer clickable nodes (the tab is one), then take the lowest.
 best = None
-for m in re.finditer(r'<node[^>]*?(?:text|content-desc)="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), xml):
-    x1, y1, x2, y2 = map(int, m.groups())
-    if best is None or y1 > best[1]:
-        best = ((x1 + x2) // 2, (y1 + y2) // 2)
+for m in re.finditer(r'<node\b[^>]*?>', xml):
+    node = m.group(0)
+    if not re.search(r'(?:text|content-desc)="%s"' % re.escape(sys.argv[2]), node):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    key = ('clickable="true"' in node, y1)
+    if best is None or key > best[0]:
+        best = (key, (x1 + x2) // 2, (y1 + y2) // 2)
 if best:
-    print(*best)
+    print(best[1], best[2])
 PY
 }
 
