@@ -42,9 +42,9 @@
 | <img src="docs/screenshots/home.png" width="200" alt="Today screen"/> | <img src="docs/screenshots/friends.png" width="200" alt="Friends screen"/> | <img src="docs/screenshots/history.png" width="200" alt="History screen"/> | <img src="docs/screenshots/settings.png" width="200" alt="Settings screen"/> |
 | <img src="docs/screenshots/home-dark.png" width="200" alt="Today screen, dark theme"/> | <img src="docs/screenshots/friends-dark.png" width="200" alt="Friends screen, dark theme"/> | <img src="docs/screenshots/history-dark.png" width="200" alt="History screen, dark theme"/> | <img src="docs/screenshots/settings-dark.png" width="200" alt="Settings screen, dark theme"/> |
 
-| Message editor | Live log |
-| :---: | :---: |
-| <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log popup"/> |
+| Message editor | Live log popup | Colors | Diagnostics card |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log popup"/> | <img src="docs/screenshots/colors.png" width="200" alt="Colors screen with System (Dynamic) and nine basic colors"/> | <img src="docs/screenshots/settings-diagnostics.png" width="200" alt="Diagnostics card in Settings"/> |
 
 </details>
 
