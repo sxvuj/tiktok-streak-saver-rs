@@ -65,6 +65,7 @@ for m in re.finditer(r'<node\b[^>]*?>', xml):
         continue
     x1, y1, x2, y2 = map(int, b.groups())
     key = ('clickable="true"' in node, y1)
+    print("  candidate for '%s': clickable=%s bounds=%s,%s,%s,%s" % (sys.argv[2], key[0], x1, y1, x2, y2), file=sys.stderr)
     if best is None or key > best[0]:
         best = (key, (x1 + x2) // 2, (y1 + y2) // 2)
 if best:
