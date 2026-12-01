@@ -49,11 +49,12 @@ expect() { # name text
 
 tap_text() { # xml-name text
   # Tab names also appear higher up (screen titles, stat tiles), so tap the lowest match on screen.
+  # Tabs that are not selected show only an icon, so their name is a content description.
   python3 - "$OUT/$1.xml" "$2" <<'PY' | { read -r x y && adb shell input tap "$x" "$y"; }
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
 best = None
-for m in re.finditer(r'<node[^>]*?text="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), xml):
+for m in re.finditer(r'<node[^>]*?(?:text|content-desc)="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2]), xml):
     x1, y1, x2, y2 = map(int, m.groups())
     if best is None or y1 > best[1]:
         best = ((x1 + x2) // 2, (y1 + y2) // 2)

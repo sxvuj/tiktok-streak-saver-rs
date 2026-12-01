@@ -97,11 +97,12 @@ shot() { # name
 tap() { # text [attribute]
   dump
   local xy
-  xy="$(python3 - "$TMP/ui.xml" "$1" "${2:-text}" <<'PY'
+  xy="$(python3 - "$TMP/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
 best = None
-pattern = r'<node[^>]*?%s="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % (sys.argv[3], re.escape(sys.argv[2]))
+# Tabs that are not selected show only an icon, so their name is a content description: match both.
+pattern = r'<node[^>]*?(?:text|content-desc)="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(sys.argv[2])
 for m in re.finditer(pattern, xml):
     x1, y1, x2, y2 = map(int, m.groups())
     if best is None or y1 > best[1]:
