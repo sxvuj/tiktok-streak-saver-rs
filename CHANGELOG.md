@@ -3,6 +3,29 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-01
+
+A frosted glass redesign: floating bottom bar, popups that grow out of the button you tapped, a Colors screen, and colored buttons everywhere. "Stats for nerds" is gone; the live log does that job.
+
+### Added
+- **Frosted glass look blended with Material 3 Expressive.** Cards are translucent over a soft color glow, with larger rounded corners and a light edge. On Android 12 and newer the bottom bar and the popups blur what is behind them; older versions get a solid tint instead.
+- **Floating bottom bar.** Four separate glass pills with a gap between them, no bar behind them. The selected tab grows into a wider pill with its name. Screens scroll behind the bar, and it slides away in the message editor and on the Colors screen.
+- **Popup animation like the Android 16 Quick Settings tiles.** Dialogs, the Friends menu and the live log grow out of the button you tapped, with a springy open and a faster close back into it. Tapping outside or pressing back closes them.
+- **Colors screen** (Settings > Appearance > Colors). Choose **System (Dynamic)** (Material You, Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple, Grey. Tapping a basic color while System (Dynamic) is on switches it off and applies the color.
+- **Diagnostics card** in Settings with the live log, Send logs and Report a bug.
+- Credits to AZenith (by Zexshia) and Specter (by dpejoh) in About and in the README.
+
+### Changed
+- **The live log is a popup** instead of a bottom sheet. Its Copy button is blue-gray and Clear is red.
+- **Every tappable word is a colored button now.** Open, Edit, Source code, Original app, Show another, Turn all on, Turn all off, Copy, Clear, Discard and the dialog buttons (Cancel, Save, Apply, Done, Reset, Delete and so on) each have their own container color instead of plain text. History's Clear button is red.
+- The About card in Settings lists the credits with their own links.
+
+### Removed
+- **Stats for nerds** (the floating frame rate and memory panel). The live log covers what it was used for.
+
+### Fixed
+- **App logo on the GitHub page had tiny black corners.** The icon was saved without transparency; it now has clean transparent rounded corners.
+
 ## [1.4.0] - 2026-12-01
 
 Smoother motion, layout fixes, colored session buttons, a "Stats for nerds" panel with one-tap bug reports, and a fully documented README with emulator screenshots.

@@ -32,15 +32,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,7 +145,7 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = if (poolDirty) 128.dp else 24.dp,
+                bottom = (if (poolDirty) 128.dp else 24.dp) + LocalContentBottomPadding.current,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -311,7 +308,9 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
         // The unsaved-changes bar springs up from the bottom when the list is edited.
         AnimatedVisibility(
             visible = poolDirty,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = LocalContentBottomPadding.current),
             enter = slideInVertically(Motion.fastSpatial(IntOffset.VisibilityThreshold)) { it } + fadeIn(),
             exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
         ) {
@@ -331,14 +330,14 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.inverseOnSurface,
                 )
-                TextButton(
+                ActionChip(
+                    "Discard",
+                    tone = Tone.Danger,
                     onClick = {
                         draft.clear()
                         draft.addAll(saved.messages)
                     },
-                ) {
-                    Text("Discard", color = colors.inversePrimary, fontWeight = FontWeight.ExtraBold)
-                }
+                )
                 PillButton(
                     "Save",
                     onClick = {
@@ -357,13 +356,14 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
     val index = editIndex
     if (index != null && index in draft.indices) {
         var value by remember(index) { mutableStateOf(draft[index]) }
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { editIndex = null },
             title = { Text("Edit message") },
             text = {
                 OutlinedTextField(
                     value = value,
                     onValueChange = { if (it.length <= MAX_MESSAGE_CHARS) value = it.replace('\n', ' ') },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     supportingText = { Text("${value.length}/$MAX_MESSAGE_CHARS") },
                     minLines = 2,
@@ -371,7 +371,8 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                 )
             },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Done",
                     onClick = {
                         val clean = value.trim()
                         editIndex = null
@@ -385,15 +386,15 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                         }
                     },
                     enabled = value.isNotBlank(),
-                ) { Text("Done") }
+                )
             },
-            dismissButton = { TextButton(onClick = { editIndex = null }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { editIndex = null }, kind = DialogButtonKind.Tonal) },
         )
     }
 
     if (bulkEditing) {
         var value by remember { mutableStateOf(draft.joinToString("\n")) }
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { bulkEditing = false },
             title = { Text("Edit as text") },
             text = {
@@ -414,28 +415,30 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                 }
             },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Apply",
                     onClick = {
                         bulkEditing = false
                         val lines = value.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
                         draft.clear()
                         draft.addAll(lines)
                     },
-                ) { Text("Apply") }
+                )
             },
-            dismissButton = { TextButton(onClick = { bulkEditing = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { bulkEditing = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 
     if (confirmReset) {
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Back to the built-in list?") },
             text = {
                 Text("This replaces your list with the ${saved.builtinCount} messages that come with the app and saves it right away.")
             },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Reset",
                     onClick = {
                         confirmReset = false
                         model.resetRandomMessages { builtin ->
@@ -443,28 +446,29 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                             draft.addAll(builtin)
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
-                ) { Text("Reset") }
+                    kind = DialogButtonKind.Danger,
+                )
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirmReset = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 
     if (confirmDiscard) {
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Leave without saving?") },
             text = { Text("Your changes to the random list have not been saved.") },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Discard",
                     onClick = {
                         confirmDiscard = false
                         leave()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
-                ) { Text("Discard") }
+                    kind = DialogButtonKind.Danger,
+                )
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+            dismissButton = { DialogButton("Keep editing", onClick = { confirmDiscard = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 }
@@ -477,9 +481,10 @@ private fun MessageRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit, m
     Row(
         modifier
             .fillMaxWidth()
+            .popupSource()
             .pressScale(source, 0.97f)
             .clip(MaterialTheme.shapes.large)
-            .background(colors.surfaceContainerLow)
+            .background(glassFill(colors.surfaceContainerLow))
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onEdit)
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

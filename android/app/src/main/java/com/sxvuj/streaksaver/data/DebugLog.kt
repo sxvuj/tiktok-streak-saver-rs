@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * The app's own log, behind "Stats for nerds".
+ * The app's own log, behind Settings > Diagnostics > Live log.
  *
  * Every line goes to logcat as before, into an in-memory ring buffer the live log screen reads,
  * and into `files/logs/app.log` so a background run that happened while the app was closed can

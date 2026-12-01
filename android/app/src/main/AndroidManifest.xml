@@ -64,7 +64,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Shares the bug report file from Settings > Stats for nerds > Send logs. -->
+        <!-- Shares the bug report file from Settings > Diagnostics > Send logs. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.logs"

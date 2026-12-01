@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,7 +61,7 @@ fun HistoryScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
 
     LazyColumn(
         modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalContentBottomPadding.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
@@ -113,10 +111,14 @@ fun HistoryScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                         onClick = { exportLauncher.launch("streak-saver-history.txt") },
                         enabled = ui.history.isNotEmpty(),
                     )
-                    PillOutlinedButton(
+                    PillButton(
                         "Clear",
                         onClick = { confirmClear = true },
                         enabled = ui.history.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
                     )
                 }
             }
@@ -151,20 +153,21 @@ fun HistoryScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
     }
 
     if (confirmClear) {
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear history?") },
             text = { Text("This deletes the run log. Friends, groups and settings are not touched.") },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Clear",
                     onClick = {
                         confirmClear = false
                         model.clearHistory()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Clear") }
+                    kind = DialogButtonKind.Danger,
+                )
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirmClear = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 }
@@ -193,8 +196,9 @@ private fun RunCard(
             .pressScale(source, 0.98f),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = if (problem) colors.surfaceContainerHigh else colors.surfaceContainerLow,
+            containerColor = glassFill(if (problem) colors.surfaceContainerHigh else colors.surfaceContainerLow),
         ),
+        border = glassBorder(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

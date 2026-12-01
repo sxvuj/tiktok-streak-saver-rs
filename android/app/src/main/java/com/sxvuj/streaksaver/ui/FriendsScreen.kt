@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,10 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -43,7 +41,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -136,40 +133,39 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = 16.dp)
                     .entrance(3, entrance),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { model.setAllEnabled(isGroup, true) }) {
-                    Text("Turn all on", fontWeight = FontWeight.ExtraBold)
-                }
-                TextButton(onClick = { model.setAllEnabled(isGroup, false) }) {
-                    Text("Turn all off", fontWeight = FontWeight.ExtraBold)
-                }
+                ActionChip("Turn all on", tone = Tone.Success, onClick = { model.setAllEnabled(isGroup, true) })
+                Spacer(Modifier.width(8.dp))
+                ActionChip("Turn all off", tone = Tone.Tertiary, onClick = { model.setAllEnabled(isGroup, false) })
                 Box(Modifier.weight(1f))
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Import list") },
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.popupSource()) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More")
+                }
+                if (menuOpen) {
+                    // The menu grows out of the three dots button and closes back into it.
+                    PopupMenu(onDismissRequest = { menuOpen = false }) {
+                        PopupMenuItem(
+                            text = "Import list",
                             onClick = {
                                 menuOpen = false
                                 importLauncher.launch(arrayOf("*/*"))
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Export list") },
+                        PopupMenuItem(
+                            text = "Export list",
                             enabled = ui.chats.isNotEmpty(),
                             onClick = {
                                 menuOpen = false
                                 exportLauncher.launch("streak-saver-friends.json")
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("Remove all") },
+                        PopupMenuItem(
+                            text = "Remove all",
                             enabled = ui.chats.isNotEmpty(),
+                            danger = true,
                             onClick = {
                                 menuOpen = false
                                 confirmClear = true
@@ -192,7 +188,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 LazyColumn(
                     Modifier.weight(1f),
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 72.dp + LocalContentBottomPadding.current),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (shown.isEmpty()) {
@@ -252,7 +248,8 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
             interactionSource = fabSource,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = LocalContentBottomPadding.current)
+                .popupSource()
                 .pressScale(fabSource, 0.92f)
                 .entrance(5, entrance),
         )
@@ -289,20 +286,21 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
     }
 
     if (confirmClear) {
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Remove all chats?") },
             text = { Text("This removes every friend and group and their counters. History is kept. Export first if you want a backup.") },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Remove all",
                     onClick = {
                         confirmClear = false
                         model.clearChats()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Remove all") }
+                    kind = DialogButtonKind.Danger,
+                )
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirmClear = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 }
@@ -323,9 +321,11 @@ private fun ChatRow(
         interactionSource = source,
         modifier = modifier
             .fillMaxWidth()
+            .popupSource()
             .pressScale(source, 0.97f),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = glassFill(MaterialTheme.colorScheme.surfaceContainerLow)),
+        border = glassBorder(),
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -371,7 +371,7 @@ private fun ChatDialog(
     var name by remember { mutableStateOf(initial?.username ?: "") }
     var display by remember { mutableStateOf(initial?.displayName ?: "") }
 
-    AlertDialog(
+    PopupDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -387,6 +387,7 @@ private fun ChatDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(if (isGroup) "Group name, exactly as TikTok shows it" else "TikTok username") },
                     shape = MaterialTheme.shapes.large,
                     singleLine = true,
@@ -394,6 +395,7 @@ private fun ChatDialog(
                 OutlinedTextField(
                     value = display,
                     onValueChange = { display = it },
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Display name (optional)") },
                     shape = MaterialTheme.shapes.large,
                     singleLine = true,
@@ -401,17 +403,14 @@ private fun ChatDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, display) }, enabled = name.isNotBlank()) { Text("Save") }
+            DialogButton("Save", onClick = { onSave(name, display) }, enabled = name.isNotBlank())
         },
         dismissButton = {
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) {
-                    TextButton(
-                        onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Delete") }
+                    DialogButton("Delete", onClick = onDelete, kind = DialogButtonKind.Danger)
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                DialogButton("Cancel", onClick = onDismiss, kind = DialogButtonKind.Tonal)
             }
         },
     )

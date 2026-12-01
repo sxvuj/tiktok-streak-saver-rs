@@ -30,6 +30,7 @@ import com.sxvuj.streaksaver.rust.RustCore
 import com.sxvuj.streaksaver.service.RunStatus
 import com.sxvuj.streaksaver.service.Scheduler
 import com.sxvuj.streaksaver.service.StreakService
+import com.sxvuj.streaksaver.ui.theme.Accent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -95,14 +96,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         DebugLog.i(TAG, "Dynamic color ${if (on) "on" else "off"}")
     }
 
-    /** "Stats for nerds": the live panel with frame rate, memory, run state and the app log. */
-    var nerdStats by mutableStateOf(uiPrefs.getBoolean(KEY_NERD_STATS, false))
+    /** The basic color picked on the Colors screen. Used when wallpaper colors are off. */
+    var accent by mutableStateOf(Accent.fromKey(uiPrefs.getString(KEY_ACCENT, null)))
         private set
 
-    fun updateNerdStats(on: Boolean) {
-        nerdStats = on
-        uiPrefs.edit().putBoolean(KEY_NERD_STATS, on).apply()
-        DebugLog.i(TAG, "Stats for nerds ${if (on) "on" else "off"}")
+    fun updateAccent(value: Accent) {
+        accent = value
+        uiPrefs.edit().putString(KEY_ACCENT, value.key).apply()
+        DebugLog.i(TAG, "Accent color ${value.label}")
     }
 
     private val messageFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -567,13 +568,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             appendLine("Battery optimization ignored: ${ui.ignoringBatteryOptimizations}, exact alarms: ${ui.exactAlarmsAllowed}, notifications: ${ui.notificationsAllowed}")
             appendLine("History: ${ui.stats.totalRuns} runs, ${ui.stats.sent} sent, ${ui.stats.failed} failed")
             appendLine("Run now: ${if (run.running) "running ${run.index}/${run.total}" else "idle"}")
-            append("Dynamic color: $dynamicColor")
+            append("Dynamic color: $dynamicColor, accent: ${accent.label}")
         }
     }
 
     private companion object {
         const val TAG = "UI"
-        const val KEY_NERD_STATS = "nerd_stats"
+        const val KEY_ACCENT = "accent"
         const val OVERDUE_MS = 5L * 60L * 1000L
         const val UI_PREFS = "ui_prefs"
         const val KEY_DYNAMIC_COLOR = "dynamic_color"

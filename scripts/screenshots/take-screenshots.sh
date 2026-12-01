@@ -3,7 +3,7 @@
 #
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
-# every screen in light and dark theme, plus the Stats for nerds panel and the live log.
+# every screen in light and dark theme, plus the Colors screen and the live log popup.
 #
 # Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
 # Output: screenshots/*.png (override with SHOTS_OUT)
@@ -144,21 +144,24 @@ launch
 tab 3 "Settings"
 scroll_to "Edit messages" && tap "Edit messages" && tap "Random list" && shot "messages"
 
-# Stats for nerds: switch it on in Settings, then show the panel over Home and the full log.
+# The Diagnostics card in Settings and the live log popup that grows out of it.
 launch
 tab 3 "Settings"
 scroll_to "Live log"
-shot "settings-nerd"
-tap "Stats for nerds"
-sleep 2
-tab 0 "Today"
-sleep 3
-shot "nerd-overlay"
-tap "Open the full log" content-desc && sleep 2 && shot "live-log"
+shot "settings-diagnostics"
+tap "Live log" && sleep 2 && shot "live-log"
 adb shell input keyevent 4
 sleep 1
-# Switch it off again so the dark shots are clean.
-tap "Turn off stats for nerds" content-desc || true
+
+# The Colors screen: pick a basic color first so the picker shows a selected tile.
+launch
+tab 3 "Settings"
+scroll_to "Colors"
+tap "Colors" && sleep 1 && tap "Purple" && sleep 2 && shot "colors"
+# Back to blue so the dark shots keep the default palette.
+tap "Blue" && sleep 1
+adb shell input keyevent 4
+sleep 1
 
 adb shell cmd uimode night yes
 sleep 2

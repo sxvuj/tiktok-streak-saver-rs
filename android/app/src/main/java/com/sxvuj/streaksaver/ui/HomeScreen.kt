@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +70,7 @@ fun HomeScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalContentBottomPadding.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ScreenHeader("Today", subtitle = formatDayLong(now), modifier = Modifier.entrance(0, entrance))
@@ -293,9 +292,7 @@ private fun MessageCard(ui: UiData, onEdit: () -> Unit, modifier: Modifier = Mod
                 AnimatedContent(targetState = sample, transitionSpec = { rollingText() }, label = "sample") { example ->
                     Text("\"$example\"", style = MaterialTheme.typography.titleMedium)
                 }
-                TextButton(onClick = { sample = pool.randomOrNull().orEmpty() }) {
-                    Text("Show another", style = MaterialTheme.typography.labelLarge)
-                }
+                ActionChip("Show another", tone = Tone.Tertiary, onClick = { sample = pool.randomOrNull().orEmpty() })
             }
         } else {
             StatusPill(

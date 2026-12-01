@@ -30,7 +30,7 @@
 ## 📸 Visual Tour & Screenshots
 
 <div align="center">
-  <img src="docs/images/showcase.png" width="100%" alt="Streak Saver RS screens: Friends list with per-chat switches, Settings with the Verify and Log out buttons, Today with the daily gauge, run History in dark theme, and the Stats for nerds panel"/>
+  <img src="docs/images/showcase.png" width="100%" alt="Streak Saver RS screens: Friends list with per-chat switches, Settings with the Verify and Log out buttons, Today with the daily gauge, run History in dark theme, and the frosted glass floating bottom bar"/>
 </div>
 
 <details>
@@ -42,9 +42,9 @@
 | <img src="docs/screenshots/home.png" width="200" alt="Today screen"/> | <img src="docs/screenshots/friends.png" width="200" alt="Friends screen"/> | <img src="docs/screenshots/history.png" width="200" alt="History screen"/> | <img src="docs/screenshots/settings.png" width="200" alt="Settings screen"/> |
 | <img src="docs/screenshots/home-dark.png" width="200" alt="Today screen, dark theme"/> | <img src="docs/screenshots/friends-dark.png" width="200" alt="Friends screen, dark theme"/> | <img src="docs/screenshots/history-dark.png" width="200" alt="History screen, dark theme"/> | <img src="docs/screenshots/settings-dark.png" width="200" alt="Settings screen, dark theme"/> |
 
-| Message editor | Stats for nerds | Live log | Diagnostics card |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/nerd-overlay.png" width="200" alt="Stats for nerds floating panel over the Today screen"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log sheet"/> | <img src="docs/screenshots/settings-nerd.png" width="200" alt="Stats for nerds card in Settings"/> |
+| Message editor | Live log |
+| :---: | :---: |
+| <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log popup"/> |
 
 </details>
 
@@ -89,11 +89,14 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 ### 5. 🎨 Rounded Material 3 design
 - **Google Sans Flex** with its roundness axis turned all the way up, in heavy weights.
 - **Spring motion** tuned to Material 3 Expressive: fade-through tabs, staggered cards, count-up numbers, a gauge that sweeps and bounces at 100%, squishy buttons.
-- **Light and dark** themes, plus optional **Dynamic color** (Material You / Monet) on Android 12 and newer.
+- **Frosted glass.** Cards are translucent over a soft color glow, and the bottom bar is four separate floating glass pills with a real backdrop blur on Android 12 and newer (a solid tint on older versions).
+- **Popups that grow out of what you tapped.** Dialogs, menus and the live log expand from the button that opened them and shrink back into it, like the Android 16 Quick Settings tiles.
+- **Colors screen.** Pick **System (Dynamic)** (Material You / Monet on Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple or Grey.
+- **Light and dark** themes.
 
-### 6. 🤓 Stats for nerds and one-tap bug reports
-- A **floating panel** with frame rate, jank, memory, run progress and the live app log.
-- **Send logs** builds a single report file to attach to an issue. See [Stats for nerds & bug reports](#-stats-for-nerds--bug-reports).
+### 6. 🤓 Live log and one-tap bug reports
+- A **live log** popup with everything the app and the TikTok page script report, as it happens.
+- **Send logs** builds a single report file to attach to an issue. See [Live log & bug reports](#-live-log--bug-reports).
 
 ### 7. 🦀 Rust core, private by design
 - **No analytics, ads or developer servers.** Your list, settings and history stay in the app's private storage as JSON, written atomically. Auto backup is off.
@@ -117,20 +120,14 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 
 ---
 
-## 🤓 Stats for Nerds & Bug Reports
+## 🤓 Live Log & Bug Reports
 
-### Where to turn it on
-- **Settings > Stats for nerds > Stats for nerds** switch. A small dark panel appears in the top right of every screen.
-- Drag the panel anywhere, collapse it with **⌃**, open the full log with **☰**, or close it with **✕**.
-
-### What the panel shows
-- **frames:** frames per second, the slowest frame in the last second and the share of janky frames.
-- **memory:** Java heap used and limit, native heap and thread count.
-- **run / session / schedule:** the live run (`3/15 nadia.kirana`), whether the TikTok session is valid and when the next run is armed.
-- **log:** the last lines from the run service, the scheduler and the TikTok page script, colored by level.
+### Where to find it
+- **Settings > Diagnostics > Live log > Open.** The log grows out of the button as a popup and follows new lines. Filter to warnings and errors, **Copy** it or **Clear** it.
+- It shows the lines from the run service, the scheduler and the TikTok page script, colored by level.
 
 ### Sending logs
-1. Open **Settings > Stats for nerds** (or the full log sheet) and tap **Send logs**.
+1. Open **Settings > Diagnostics** (or the live log popup) and tap **Send logs**.
 2. Share the file to yourself (Telegram, WhatsApp, email, Drive) or straight into an issue.
 3. Tap **Report a bug**: a GitHub issue form opens with your app version, Android version and phone already filled in. Drag the log file into it.
 
@@ -150,9 +147,9 @@ The report contains device and build details, a summary of your settings, record
 - **Skip chats that can't be found:** keep going when a chat is missing instead of stopping the run.
 - **Send early when the battery is low:** one run before the phone dies if today's messages are still due.
 - **Reliability:** shortcuts to Battery optimization, Exact alarms and Notifications, each with its current state.
-- **Appearance:** Dynamic color.
-- **Stats for nerds:** the floating panel, the live log, Send logs and Report a bug.
-- **About:** version, update check, source code and the original app.
+- **Appearance > Colors:** System (Dynamic) or one of nine basic colors.
+- **Diagnostics:** the live log, Send logs and Report a bug.
+- **About:** version, update check, source code, the original app and credits.
 
 ---
 
@@ -219,7 +216,7 @@ tiktok-streak-saver-rs/
 │   ├── streak-saver-jni/       # JNI cdylib libstreak_saver_jni.so, 16 KB page aligned
 │   └── streak-saver-cli/       # Desktop CLI: friends, next run, simulate a run, stats, parity replay
 ├── android/app/src/main/java/com/sxvuj/streaksaver/
-│   ├── ui/                     # Compose screens, AppModel, motion, Stats for nerds
+│   ├── ui/                     # Compose screens, AppModel, motion, glass, popups, live log
 │   ├── data/                   # StreakRepo, models, DebugLog, update checker
 │   ├── service/                # StreakService (runs), Scheduler (alarms), notifications
 │   └── receiver/               # Alarm, boot and low battery receivers
@@ -382,6 +379,8 @@ Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful
 - **[RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver):** the login guard and inbox viewport fixes ported upstream.
 - **[erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything):** the parity-first Android JNI profile used to structure the port.
 - **[Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex):** the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The visual design follows the Fitbit (Google Health) app; no assets from it are included.
+- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface.
+- **[Specter](https://github.com/dpejoh/specter) (by dpejoh):** inspiration for the Material 3 Expressive and frosted glass blend. Thank you both.
 - **[Akshayykadam/PixelBoard](https://github.com/Akshayykadam/PixelBoard):** the README layout this page follows.
 
 ---
