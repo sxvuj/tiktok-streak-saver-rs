@@ -320,9 +320,9 @@ private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val dark = isDarkSurface()
     val tint = if (selected) {
-        colors.primaryContainer.copy(alpha = 0.90f)
+        colors.primaryContainer.copy(alpha = 0.95f)
     } else {
-        colors.surfaceContainerHigh.copy(alpha = if (dark) 0.55f else 0.62f)
+        colors.surfaceContainerHigh.copy(alpha = if (dark) 0.78f else 0.82f)
     }
     val fallback = if (selected) colors.primaryContainer else colors.surfaceContainerHigh
     val content = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant

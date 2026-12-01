@@ -212,7 +212,6 @@ fun LiveLogPopup(model: AppModel, onOpenUrl: (String) -> Unit, onDismiss: () -> 
         ) {
             PillButton("Send logs", onClick = { shareLogs(context, scope, model) }, icon = Icons.Rounded.Share)
             PillTonalButton("Report a bug", onClick = { onOpenUrl(bugReportUrl(context, model)) })
-            DialogButton("Close", onClick = onDismiss, kind = DialogButtonKind.Tonal)
         }
     }
 }

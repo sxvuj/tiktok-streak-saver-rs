@@ -222,7 +222,8 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     val blurred = backdrop != null && blurSupported
 
     val seed = colors.primaryContainer
-    val glass = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.72f else 0.80f)
+    // Mostly opaque on purpose: the blur is a bonus, and text must read well even where it is missing.
+    val glass = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.90f else 0.93f)
     val solid = colors.surfaceContainerHigh
 
     fun rectAt(t: Float): Rect {
