@@ -215,15 +215,16 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     val backdrop = LocalGlassBackdrop.current
     val dark = isDarkSurface()
     val border = glassBorder()
-    val blurPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { 24.dp.toPx() }
     val progress = remember { Animatable(0f) }
     var target by remember { mutableStateOf(Rect.Zero) }
     var ready by remember { mutableStateOf(false) }
     val blurred = backdrop != null && blurSupported
 
     val seed = colors.primaryContainer
-    // Mostly opaque on purpose: the blur is a bonus, and text must read well even where it is missing.
-    val glass = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.90f else 0.93f)
+    // Frosted, not clear: the tint is nearly opaque, so the blur only shows as a soft wash and text
+    // reads well even on phones without blur support.
+    val glass = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.94f else 0.96f)
     val solid = colors.surfaceContainerHigh
 
     fun rectAt(t: Float): Rect {

@@ -19,7 +19,15 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -140,9 +148,10 @@ private const val EDITOR = -1
 /** Destination id for the Colors screen, opened from Settings. */
 private const val COLORS = -2
 
-/** Height of the floating bar and the gap below it, so screens can end above it. */
-private val BAR_HEIGHT = 56.dp
+/** Height of the floating bar (pill plus padding) and the gap below it, so screens can end above it. */
+private val BAR_HEIGHT = 60.dp
 private val BAR_GAP = 12.dp
+private val PILL_HEIGHT = 48.dp
 
 @Composable
 private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) -> Unit) {
@@ -198,6 +207,7 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
 
     val backdrop = rememberGlassBackdrop()
     val popups = remember { PopupHost() }
+    val colors = MaterialTheme.colorScheme
 
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
@@ -205,10 +215,10 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
         LocalContentBottomPadding provides bottomSpace,
     ) {
         Box(Modifier.fillMaxSize().trackPopupOrigin()) {
-            // Everything that glass blurs: the aurora and the screens. The bar and the popups are
-            // drawn above it, so they can show a blurred copy of it.
-            Box(Modifier.fillMaxSize().glassSource(backdrop)) {
-                AuroraBackground()
+            // Everything that glass blurs: the page background and the screens. The bar and the
+            // popups are drawn above it, so they can show a blurred copy of it. The background is
+            // opaque on purpose: it is part of what gets blurred.
+            Box(Modifier.fillMaxSize().glassSource(backdrop).background(colors.background)) {
                 // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
                 // for it itself.
                 val content = Modifier
@@ -257,13 +267,29 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                 }
             }
 
-            // The bar floats on its own: four separate glass pills, no bar behind them.
-            // It slides away while the editor or the Colors screen is open and springs back afterwards.
+            // A soft fade under the bar, so page text never runs into it.
+            val scrimAlpha by animateFloatAsState(if (barVisible) 1f else 0f, Motion.defaultEffects(), label = "navScrim")
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(navBottom + BAR_HEIGHT + BAR_GAP + 24.dp)
+                    .graphicsLayer { alpha = scrimAlpha }
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(colors.background.copy(alpha = 0f), colors.background.copy(alpha = 0.94f)),
+                        ),
+                    ),
+            )
+
+            // The bar floats on its own, like the AZenith one. It slides away while the editor or the
+            // Colors screen is open and springs back afterwards. Slide only, never alpha: a faded
+            // layer would fade its blur too.
             AnimatedVisibility(
                 visible = barVisible,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = slideInVertically(Motion.offsetSpec) { it } + fadeIn(),
-                exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
+                enter = slideInVertically(Motion.offsetSpec) { it },
+                exit = slideOutVertically(Motion.offsetSpec) { it },
             ) {
                 FloatingNavBar(
                     selected = tab,
@@ -297,19 +323,30 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
 private const val RAPID_TAP_MS = 350L
 
 /**
- * The bottom bar in the style of floating pill navigation: every tab is its own frosted glass pill,
- * with a gap between them. The selected tab grows into a wider pill that shows its name and is
- * tinted with the primary container color.
+ * The bottom bar: one floating frosted glass capsule that holds the four tabs, the way the AZenith
+ * bar does. The glass is a real backdrop blur under a high-opacity tint (frosted, not liquid: what
+ * scrolls underneath only shows as a soft wash of color). The selected tab is a solid primary pill
+ * that opens to show its name; the other tabs are quiet tonal tiles.
  */
 @Composable
 private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+    val colors = MaterialTheme.colorScheme
+    val dark = isDarkSurface()
+    GlassSurface(
+        modifier = modifier,
+        shape = CircleShape,
+        tint = colors.surfaceContainer.copy(alpha = if (dark) 0.90f else 0.92f),
+        fallback = colors.surfaceContainer,
+        blur = 32.dp,
     ) {
-        TABS.forEachIndexed { index, item ->
-            NavPill(item, selected = index == selected, onClick = { onSelect(index) })
+        Row(
+            Modifier.padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TABS.forEachIndexed { index, item ->
+                NavPill(item, selected = index == selected, onClick = { onSelect(index) })
+            }
         }
     }
 }
@@ -318,48 +355,51 @@ private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Mod
 private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val dark = isDarkSurface()
-    val tint = if (selected) {
-        colors.primaryContainer.copy(alpha = 0.95f)
-    } else {
-        colors.surfaceContainerHigh.copy(alpha = if (dark) 0.78f else 0.82f)
-    }
-    val fallback = if (selected) colors.primaryContainer else colors.surfaceContainerHigh
-    val content = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-    GlassSurface(
-        modifier = Modifier
+    val container by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.surfaceContainerHighest.copy(alpha = 0.8f),
+        animationSpec = Motion.defaultEffects(),
+        label = "navPillContainer",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        animationSpec = Motion.defaultEffects(),
+        label = "navPillContent",
+    )
+    Row(
+        Modifier
             .pressScale(source, 0.92f)
-            .animateContentSize(Motion.sizeSpec),
-        shape = CircleShape,
-        tint = tint,
-        fallback = fallback,
-        blur = 28.dp,
+            .height(PILL_HEIGHT)
+            .defaultMinSize(minWidth = 52.dp)
+            .clip(CircleShape)
+            // Read in the draw phase, so the color glide never recomposes the bar.
+            .drawBehind { drawRect(container) }
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .height(BAR_HEIGHT)
-                .widthIn(min = 54.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = source,
-                    indication = LocalIndication.current,
-                    role = Role.Tab,
-                    onClick = onClick,
-                )
-                .padding(horizontal = if (selected) 18.dp else 15.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+        NavIcon(item, selected, content)
+        // The name opens sideways, so the pill grows and the bar follows it on one spring instead
+        // of the label popping in.
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(Motion.sizeSpec, expandFrom = Alignment.Start) + fadeIn(tween(200, delayMillis = 60)),
+            exit = shrinkHorizontally(Motion.sizeSpec, shrinkTowards = Alignment.Start) + fadeOut(tween(90)),
         ) {
-            NavIcon(item, selected, content)
-            AnimatedVisibility(visible = selected, enter = fadeIn(tween(200, delayMillis = 60)), exit = fadeOut(tween(80))) {
-                Text(
-                    item.title,
-                    modifier = Modifier.padding(start = 8.dp),
-                    color = content,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                item.title,
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = content,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }

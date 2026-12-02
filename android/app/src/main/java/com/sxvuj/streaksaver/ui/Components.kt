@@ -120,8 +120,8 @@ fun ScreenHeader(
 }
 
 /**
- * A large rounded card with an optional bold title. It is frosted glass: the container color is
- * translucent, so the soft aurora behind the screen shows through, with a light edge on top.
+ * A large rounded card with an optional bold title. A plain, solid Material 3 container: cards are
+ * not glass. Only the bottom bar and the popups are frosted (see Glass.kt).
  */
 @Composable
 fun SectionCard(
@@ -134,8 +134,7 @@ fun SectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = glassFill(containerColor), contentColor = contentColor),
-        border = glassBorder(),
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
     ) {
         Column(
             Modifier

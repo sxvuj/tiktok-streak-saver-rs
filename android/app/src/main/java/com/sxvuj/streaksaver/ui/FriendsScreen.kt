@@ -324,8 +324,7 @@ private fun ChatRow(
             .popupSource()
             .pressScale(source, 0.97f),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = glassFill(MaterialTheme.colorScheme.surfaceContainerLow)),
-        border = glassBorder(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
