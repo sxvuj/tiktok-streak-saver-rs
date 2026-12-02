@@ -484,7 +484,7 @@ private fun MessageRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit, m
             .popupSource()
             .pressScale(source, 0.97f)
             .clip(MaterialTheme.shapes.large)
-            .background(glassFill(colors.surfaceContainerLow))
+            .background(colors.surfaceContainerLow)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onEdit)
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

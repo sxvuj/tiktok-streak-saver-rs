@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -22,7 +21,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -42,12 +40,17 @@ import androidx.compose.ui.unit.dp
 /*
  * Frosted glass.
  *
+ * Frosted glass is not liquid glass. Liquid glass is clear: you see through it and its edge bends
+ * the light. Frosted glass (the Google / Android 16 kind) is a heavy blur under a tint that is
+ * almost opaque, so what is behind it only shows as a soft wash of color. That is what this file
+ * builds, and it is used in exactly two places: the floating bottom bar and the popups. Cards,
+ * rows and buttons are plain Material 3 containers.
+ *
  * The app root draws every screen into one GraphicsLayer (the "backdrop"). A glass surface draws
  * that same layer again behind itself, shifted so it lines up with what is really behind it, with a
- * blur on top (RenderEffect, Android 12+), then a translucent tint and a thin light border. That is
- * a real backdrop blur: whatever scrolls under the bottom bar or a popup is blurred, not just dimmed.
+ * blur on top (RenderEffect, Android 12+), then a high-opacity tint and a hairline edge.
  *
- * Before Android 12 there is no blur, so glass surfaces fall back to a mostly opaque tint.
+ * Before Android 12 there is no blur, so glass surfaces fall back to a solid container color.
  */
 
 /** True where RenderEffect blur exists (Android 12+). */
@@ -74,7 +77,10 @@ fun rememberGlassBackdrop(): GlassBackdrop {
     return remember(layer) { GlassBackdrop(layer) }
 }
 
-/** Marks the content that glass surfaces blur: it is drawn normally and also recorded into [backdrop]. */
+/**
+ * Marks the content that glass surfaces blur: it is drawn normally and also recorded into
+ * [backdrop]. Put an opaque background inside it, otherwise the blurred copy is see-through too.
+ */
 fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
     .onGloballyPositioned { backdrop.origin = it.positionInWindow() }
     .drawWithContent {
@@ -87,22 +93,20 @@ fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
 @Composable
 fun isDarkSurface(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-/** A container color made translucent, so the aurora behind a card shows through it. */
-@Composable
-fun glassFill(base: Color): Color = base.copy(alpha = if (isDarkSurface()) 0.66f else 0.78f)
-
-/** A hairline that is bright where light would hit the top left edge and fades toward the bottom right. */
+/** A single quiet hairline for a glass edge. No highlight gradient: that is the liquid glass look. */
 @Composable
 fun glassBorder(): BorderStroke {
     val dark = isDarkSurface()
-    val high = Color.White.copy(alpha = if (dark) 0.24f else 0.9f)
-    val low = if (dark) Color.White.copy(alpha = 0.05f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    return BorderStroke(1.dp, Brush.linearGradient(listOf(high, low)))
+    return BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.55f else 0.75f),
+    )
 }
 
 /**
- * A pane of frosted glass: the backdrop blurred by [blur], a [tint] over it and a light border.
- * Without a backdrop or without blur support it is a plain [fallback] colored surface.
+ * A pane of frosted glass: the backdrop blurred by [blur], a [tint] over it and a hairline edge.
+ * Give [tint] a high alpha (0.85 and up) so the pane stays frosted rather than clear. Without a
+ * backdrop or without blur support it is a plain [fallback] colored surface.
  */
 @Composable
 fun GlassSurface(
@@ -110,7 +114,7 @@ fun GlassSurface(
     shape: Shape,
     tint: Color,
     fallback: Color,
-    blur: Dp = 24.dp,
+    blur: Dp = 32.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -141,50 +145,4 @@ fun GlassSurface(
         }
         content()
     }
-}
-
-/**
- * The soft colored glow behind every screen: three large radial gradients of the theme's container
- * colors. Cards are translucent, so this is what shows through them, and it gives the glass bar and
- * the popups something colorful to blur.
- */
-@Composable
-fun AuroraBackground(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val strength = if (isDarkSurface()) 0.36f else 0.55f
-    val first = colors.primaryContainer
-    val second = colors.tertiaryContainer
-    val third = colors.secondaryContainer
-    val base = colors.background
-    Box(
-        modifier
-            .fillMaxSize()
-            .drawBehind {
-                drawRect(base)
-                val w = size.width
-                val h = size.height
-                val reach = maxOf(w, h)
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(first.copy(alpha = strength), Color.Transparent),
-                        center = Offset(w * 0.05f, h * 0.05f),
-                        radius = reach * 0.8f,
-                    ),
-                )
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(second.copy(alpha = strength * 0.9f), Color.Transparent),
-                        center = Offset(w, h * 0.4f),
-                        radius = reach * 0.7f,
-                    ),
-                )
-                drawRect(
-                    Brush.radialGradient(
-                        listOf(third.copy(alpha = strength * 0.9f), Color.Transparent),
-                        center = Offset(w * 0.1f, h * 0.95f),
-                        radius = reach * 0.8f,
-                    ),
-                )
-            },
-    )
 }

@@ -89,7 +89,7 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 ### 5. 🎨 Rounded Material 3 design
 - **Google Sans Flex** with its roundness axis turned all the way up, in heavy weights.
 - **Spring motion** tuned to Material 3 Expressive: fade-through tabs, staggered cards, count-up numbers, a gauge that sweeps and bounces at 100%, squishy buttons.
-- **Frosted glass.** Cards are translucent over a soft color glow, and the bottom bar is four separate floating glass pills with a real backdrop blur on Android 12 and newer (a solid tint on older versions).
+- **Frosted glass, only where it belongs.** The floating bottom bar and the popups are frosted glass: a real backdrop blur under a nearly opaque tint on Android 12 and newer (a solid color on older versions). Cards, rows and buttons are plain Material 3 Expressive containers in the style of the Fitbit / Google Health app.
 - **Popups that grow out of what you tapped.** Dialogs, menus and the live log expand from the button that opened them and shrink back into it, like the Android 16 Quick Settings tiles.
 - **Colors screen.** Pick **System (Dynamic)** (Material You / Monet on Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple or Grey.
 - **Light and dark** themes.

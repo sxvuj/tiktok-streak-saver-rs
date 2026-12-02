@@ -470,7 +470,7 @@ private fun AppearanceCard(
             Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
-                .background(colors.surfaceContainerHigh.copy(alpha = 0.7f))
+                .background(colors.surfaceContainerHigh)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -8,8 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 A frosted glass redesign: floating bottom bar, popups that grow out of the button you tapped, a Colors screen, and colored buttons everywhere. "Stats for nerds" is gone; the live log does that job.
 
 ### Added
-- **Frosted glass look blended with Material 3 Expressive.** Cards are translucent over a soft color glow, with larger rounded corners and a light edge. On Android 12 and newer the bottom bar and the popups blur what is behind them; older versions get a solid tint instead.
-- **Floating bottom bar.** Four separate glass pills with a gap between them, no bar behind them. The selected tab grows into a wider pill with its name. Screens scroll behind the bar, and it slides away in the message editor and on the Colors screen.
+- **Frosted glass blended with Material 3 Expressive.** Frosted glass is used for the bottom bar and the popups only: a heavy backdrop blur under a nearly opaque tint (about 90 to 96 percent), so what is behind only shows as a soft wash of color. It is deliberately not liquid glass: no clear see-through panes, no highlight edge. Cards, rows and buttons are plain solid Material 3 containers with large rounded corners. Older than Android 12 gets a solid color instead of the blur.
+- **Floating bottom bar, AZenith style.** One floating glass capsule that holds the four tabs. The selected tab is a solid primary pill that opens sideways to show its name; the others are quiet tonal tiles. A soft fade under the bar keeps page text from running into it. Screens scroll behind the bar, and it slides away in the message editor and on the Colors screen.
 - **Popup animation like the Android 16 Quick Settings tiles.** Dialogs, the Friends menu and the live log grow out of the button you tapped, with a springy open and a faster close back into it. Tapping outside or pressing back closes them.
 - **Colors screen** (Settings > Appearance > Colors). Choose **System (Dynamic)** (Material You, Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple, Grey. Tapping a basic color while System (Dynamic) is on switches it off and applies the color.
 - **Diagnostics card** in Settings with the live log, Send logs and Report a bug.
@@ -24,6 +24,9 @@ A frosted glass redesign: floating bottom bar, popups that grow out of the butto
 - **Stats for nerds** (the floating frame rate and memory panel). The live log covers what it was used for.
 
 ### Fixed
+- **Black text in dark mode.** Compose's default text color is black, and only cards and surfaces replace it, so screen titles, empty states and other text drawn straight on the page were unreadable on the dark background. The theme now gives all text the on-background color.
+- **Cards were not frosted glass.** They were 66 to 78 percent opaque over a colored glow with a highlight edge, which is the liquid glass look and made text hard to read. They are solid Material 3 containers again, and the glow behind the screens is gone.
+- **Bottom bar animation and look.** Four separate blurred pills (each redrawing the whole screen) are replaced by one blurred capsule, which is lighter to animate and matches AZenith's bar. The label now opens sideways on a spring instead of being clipped by a resizing box, and the bar slides without fading so its blur stays intact.
 - **App logo on the GitHub page had tiny black corners.** The icon was saved without transparency; it now has clean transparent rounded corners.
 
 ## [1.4.0] - 2026-12-01
