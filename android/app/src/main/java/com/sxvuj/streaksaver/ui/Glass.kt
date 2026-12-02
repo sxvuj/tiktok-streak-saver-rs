@@ -1,6 +1,7 @@
 package com.sxvuj.streaksaver.ui
 
 import android.os.Build
+import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.BorderStroke
@@ -210,9 +211,18 @@ private fun DrawScope.drawFrostedStrip(backdrop: GlassBackdrop, region: GlassReg
     translate(left = region.topLeft.x, top = region.topLeft.y) {
         clipPath(region.outline) {
             translate(left = x0 - region.topLeft.x, top = y0 - region.topLeft.y) { drawLayer(layer) }
+            // DIAGNOSTIC (temporary): a red wash proves the strip is drawn.
+            drawRect(Color.Red.copy(alpha = 0.25f), size = region.size)
         }
     }
+    if (diagCount++ < 400) {
+        Log.d("GlassDiag", "strip#$diagCount region=${region.topLeft} ${region.size} blur=${region.blurPx} " +
+            "crop=($x0,$y0 ${w}x$h) page=$full origin=${backdrop.origin} effect=${layer.renderEffect} " +
+            "layerSize=${layer.size} contentSize=${backdrop.content.size}")
+    }
 }
+
+private var diagCount = 0
 
 @Composable
 fun isDarkSurface(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
