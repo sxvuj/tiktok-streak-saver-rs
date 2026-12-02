@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -73,13 +74,14 @@ private val BoldTypography = Typography(
     labelSmall = style(11, 16, FontWeight.Bold, 0.4),
 )
 
-// Generous corners to match the rounded type: cards read as soft pebbles, like in Google Health.
+// Material 3 Expressive corners: much rounder than baseline Material 3, so cards, rows and popups
+// read as soft pebbles (the same scale AZenith and the Android 16 quick settings use).
 private val FitShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(32.dp),
+    extraLarge = RoundedCornerShape(40.dp),
 )
 
 // Blue-neutral Material 3 palette in the style of the Fitbit / Google Health app: a blue gauge, teal
@@ -291,26 +293,31 @@ private fun FitColors.animated(): FitColors = FitColors(
 )
 
 /**
- * Material 3 in the Fitbit / Google Health look, with rounded Google Sans Flex in heavy weights,
- * following the system light/dark setting. With [dynamicColor] on (Android 12+), the colors come
- * from the wallpaper (Monet) instead of the built-in blue palette.
+ * Material 3 Expressive with rounded Google Sans Flex in heavy weights, following the system
+ * light/dark setting. With [dynamicColor] on (Android 12+), the colors come from the wallpaper
+ * (Monet). Otherwise they come from [accent]: Blue is the built-in Fitbit palette, the other
+ * basic colors are generated Material 3 palettes (see Palette.kt).
  */
 @Composable
 fun StreakTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    accent: Accent = Accent.Blue,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val generated = remember(accent, darkTheme) {
+        if (accent == Accent.Blue) null else accentScheme(accent, darkTheme)
+    }
     val scheme: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dynamic -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        generated != null -> generated
         darkTheme -> DarkColors
         else -> LightColors
     }
     val fit = when {
-        dynamic -> fitFrom(scheme)
+        dynamic || generated != null -> fitFrom(scheme)
         darkTheme -> DarkFit
         else -> LightFit
     }

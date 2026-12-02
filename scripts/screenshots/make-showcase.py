@@ -74,7 +74,7 @@ layout = [
     ("friends", small, W * 0.115),
     ("settings", small, W * 0.307),
     ("history-dark", small, W * 0.693),
-    ("nerd-overlay", small, W * 0.885),
+    ("colors", small, W * 0.885),
 ]
 for name, h, cx in layout:
     place(phone(name, h), cx, 330 + (big - h) // 2 + 30)

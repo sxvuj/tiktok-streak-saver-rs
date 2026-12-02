@@ -9,22 +9,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import android.os.SystemClock
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.runtime.CompositionLocalProvider
-import kotlinx.coroutines.flow.collectLatest
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,16 +19,33 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
@@ -55,14 +58,11 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,13 +71,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.sxvuj.streaksaver.ui.theme.StreakTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
@@ -101,7 +108,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            StreakTheme(dynamicColor = model.dynamicColor) {
+            StreakTheme(dynamicColor = model.dynamicColor, accent = model.accent) {
                 AppRoot(
                     model = model,
                     onLogin = { loginLauncher.launch(Intent(this, LoginWebViewActivity::class.java)) },
@@ -130,10 +137,18 @@ private val TABS = listOf(
 /** Destination id for the message editor, shown over the tabs. */
 private const val EDITOR = -1
 
+/** Destination id for the Colors screen, opened from Settings. */
+private const val COLORS = -2
+
+/** Height of the floating bar and the gap below it, so screens can end above it. */
+private val BAR_HEIGHT = 56.dp
+private val BAR_GAP = 12.dp
+
 @Composable
 private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editingMessages by rememberSaveable { mutableStateOf(false) }
+    var showColors by rememberSaveable { mutableStateOf(false) }
     var showLog by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val now by produceState(System.currentTimeMillis()) {
@@ -168,126 +183,190 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
         }
     }
     // The message editor handles its own back press (it asks before dropping unsaved edits).
-    BackHandler(enabled = tab != 0 && !editingMessages) { go(0) }
+    BackHandler(enabled = showColors && !editingMessages) { showColors = false }
+    BackHandler(enabled = tab != 0 && !editingMessages && !showColors) { go(0) }
 
     // Display cutouts (notches, punch holes) are kept clear too, not only the system bars, so no text
     // slides under a cutout in landscape or on phones whose cutout is taller than the status bar.
     val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val barVisible = !editingMessages && !showColors
+    val density = LocalDensity.current
+    val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    // Screens scroll behind the floating bar and add this much room at the end of their content.
+    val bottomSpace = navBottom + if (barVisible) BAR_HEIGHT + BAR_GAP + 16.dp else 0.dp
+    val snackbarSpace = navBottom + if (barVisible) BAR_HEIGHT + BAR_GAP + 8.dp else 8.dp
 
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = safeInsets,
-            bottomBar = {
-                // The bar slides away while the editor is open and springs back afterwards.
-                AnimatedVisibility(
-                    visible = !editingMessages,
-                    enter = slideInVertically(Motion.offsetSpec) { it } + fadeIn(),
-                    exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
-                ) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        windowInsets = NavigationBarDefaults.windowInsets.union(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                        ),
+    val backdrop = rememberGlassBackdrop()
+    val popups = remember { PopupHost() }
+
+    CompositionLocalProvider(
+        LocalGlassBackdrop provides backdrop,
+        LocalPopupHost provides popups,
+        LocalContentBottomPadding provides bottomSpace,
+    ) {
+        Box(Modifier.fillMaxSize().trackPopupOrigin()) {
+            // Everything that glass blurs: the aurora and the screens. The bar and the popups are
+            // drawn above it, so they can show a blurred copy of it.
+            Box(Modifier.fillMaxSize().glassSource(backdrop)) {
+                AuroraBackground()
+                // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
+                // for it itself.
+                val content = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .imePadding()
+                val destination = when {
+                    editingMessages -> EDITOR
+                    showColors -> COLORS
+                    else -> tab
+                }
+                AnimatedContent(
+                    targetState = destination,
+                    modifier = content,
+                    transitionSpec = {
+                        when {
+                            targetState < 0 -> sharedAxisX(forward = true)
+                            initialState < 0 -> sharedAxisX(forward = false)
+                            rapid -> quickSwap()
+                            else -> fadeThrough()
+                        }
+                    },
+                    label = "screen",
+                ) { screen ->
+                    val fill = Modifier.fillMaxSize()
+                    val firstVisit = remember { visited.add(screen) }
+                    CompositionLocalProvider(
+                        LocalEntranceTracker provides trackers.getOrPut(screen) { EntranceTracker() },
+                        LocalPlayIntro provides firstVisit,
                     ) {
-                        TABS.forEachIndexed { index, item ->
-                            val selected = tab == index
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { go(index) },
-                                icon = { NavIcon(item, selected) },
-                                label = {
-                                    Text(
-                                        item.title,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                                        maxLines = 1,
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
+                        when (screen) {
+                            EDITOR -> MessagesScreen(model, onClose = { editingMessages = false }, modifier = fill)
+                            COLORS -> ColorsScreen(model, onBack = { showColors = false }, modifier = fill)
+                            0 -> HomeScreen(model, now, onLogin, onOpenUrl, onEditMessages = { editingMessages = true }, modifier = fill)
+                            1 -> FriendsScreen(model, now, fill)
+                            2 -> HistoryScreen(model, now, fill)
+                            else -> SettingsScreen(
+                                model, now, onLogin, onOpenUrl,
+                                onEditMessages = { editingMessages = true },
+                                onOpenLog = { showLog = true },
+                                onOpenColors = { showColors = true },
+                                modifier = fill,
                             )
                         }
                     }
                 }
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
-            // for it itself. consumeWindowInsets stops the bottom bar height from being counted twice.
-            val content = Modifier
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-            val destination = if (editingMessages) EDITOR else tab
-            AnimatedContent(
-                targetState = destination,
-                modifier = content,
-                transitionSpec = {
-                    when {
-                        targetState == EDITOR -> sharedAxisX(forward = true)
-                        initialState == EDITOR -> sharedAxisX(forward = false)
-                        rapid -> quickSwap()
-                        else -> fadeThrough()
-                    }
-                },
-                label = "screen",
-            ) { screen ->
-                val fill = Modifier.fillMaxSize()
-                val firstVisit = remember { visited.add(screen) }
-                CompositionLocalProvider(
-                    LocalEntranceTracker provides trackers.getOrPut(screen) { EntranceTracker() },
-                    LocalPlayIntro provides firstVisit,
-                ) {
-                    when (screen) {
-                        EDITOR -> MessagesScreen(model, onClose = { editingMessages = false }, modifier = fill)
-                        0 -> HomeScreen(model, now, onLogin, onOpenUrl, onEditMessages = { editingMessages = true }, modifier = fill)
-                        1 -> FriendsScreen(model, now, fill)
-                        2 -> HistoryScreen(model, now, fill)
-                        else -> SettingsScreen(
-                            model, now, onLogin, onOpenUrl,
-                            onEditMessages = { editingMessages = true },
-                            onOpenLog = { showLog = true },
-                            modifier = fill,
-                        )
-                    }
-                }
             }
-        }
 
-        // Stats for nerds: a small floating panel over every screen, dragged out of the way by hand.
-        AnimatedVisibility(
-            visible = model.nerdStats,
-            enter = fadeIn() + scaleIn(Motion.fastSpatial(), initialScale = 0.9f),
-            exit = fadeOut() + scaleOut(Motion.fastEffects(), targetScale = 0.9f),
-        ) {
-            NerdOverlay(
-                model = model,
-                onOpenLog = { showLog = true },
-                onClose = { model.updateNerdStats(false) },
+            // The bar floats on its own: four separate glass pills, no bar behind them.
+            // It slides away while the editor or the Colors screen is open and springs back afterwards.
+            AnimatedVisibility(
+                visible = barVisible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(Motion.offsetSpec) { it } + fadeIn(),
+                exit = slideOutVertically(Motion.offsetSpec) { it } + fadeOut(),
+            ) {
+                FloatingNavBar(
+                    selected = tab,
+                    onSelect = { go(it) },
+                    modifier = Modifier
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.union(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                            ),
+                        )
+                        .padding(start = 16.dp, end = 16.dp, bottom = BAR_GAP),
+                )
+            }
+
+            if (showLog) {
+                LiveLogPopup(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
+            }
+            PopupLayers(popups)
+
+            SnackbarHost(
+                snackbar,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = snackbarSpace),
             )
         }
-    }
-
-    if (showLog) {
-        LogSheet(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
     }
 }
 
 /** Two tab taps closer together than this count as "hopping": the second one skips the transition. */
 private const val RAPID_TAP_MS = 350L
 
+/**
+ * The bottom bar in the style of floating pill navigation: every tab is its own frosted glass pill,
+ * with a gap between them. The selected tab grows into a wider pill that shows its name and is
+ * tinted with the primary container color.
+ */
+@Composable
+private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TABS.forEachIndexed { index, item ->
+            NavPill(item, selected = index == selected, onClick = { onSelect(index) })
+        }
+    }
+}
+
+@Composable
+private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val dark = isDarkSurface()
+    val tint = if (selected) {
+        colors.primaryContainer.copy(alpha = 0.95f)
+    } else {
+        colors.surfaceContainerHigh.copy(alpha = if (dark) 0.78f else 0.82f)
+    }
+    val fallback = if (selected) colors.primaryContainer else colors.surfaceContainerHigh
+    val content = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    GlassSurface(
+        modifier = Modifier
+            .pressScale(source, 0.92f)
+            .animateContentSize(Motion.sizeSpec),
+        shape = CircleShape,
+        tint = tint,
+        fallback = fallback,
+        blur = 28.dp,
+    ) {
+        Row(
+            Modifier
+                .height(BAR_HEIGHT)
+                .widthIn(min = 54.dp)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = source,
+                    indication = LocalIndication.current,
+                    role = Role.Tab,
+                    onClick = onClick,
+                )
+                .padding(horizontal = if (selected) 18.dp else 15.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NavIcon(item, selected, content)
+            AnimatedVisibility(visible = selected, enter = fadeIn(tween(200, delayMillis = 60)), exit = fadeOut(tween(80))) {
+                Text(
+                    item.title,
+                    modifier = Modifier.padding(start = 8.dp),
+                    color = content,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 /** Swaps outlined for rounded when selected, with a quick squash-and-bounce pop. */
 @Composable
-private fun NavIcon(item: NavTab, selected: Boolean) {
+private fun NavIcon(item: NavTab, selected: Boolean, tint: Color) {
     val pop = remember { Animatable(1f) }
     LaunchedEffect(selected) {
         if (selected) {
@@ -304,7 +383,7 @@ private fun NavIcon(item: NavTab, selected: Boolean) {
         },
         label = "navIcon",
     ) { on ->
-        Icon(if (on) item.selectedIcon else item.icon, contentDescription = null)
+        Icon(if (on) item.selectedIcon else item.icon, contentDescription = item.title, tint = tint)
     }
 }
 

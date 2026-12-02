@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for reporting! The fastest way to a fix is a log file:
-        **Settings > Stats for nerds > Send logs** in the app makes one. Save it, then drag it into the "Log file" box below.
+        **Settings > Diagnostics > Send logs** in the app makes one. Save it, then drag it into the "Log file" box below.
         The file has your device details, settings and the app log. It never contains your TikTok login or cookies, but it can contain the usernames of the chats you message.
   - type: input
     id: version

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -47,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -65,12 +63,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sxvuj.streaksaver.data.Session
+import com.sxvuj.streaksaver.ui.theme.Accent
 import com.sxvuj.streaksaver.ui.theme.Fit
 import com.sxvuj.streaksaver.ui.theme.supportsDynamicColor
 import kotlinx.coroutines.delay
 
 private const val REPO_URL = "https://github.com/sxvuj/tiktok-streak-saver-rs"
 private const val ORIGINAL_URL = "https://github.com/Jon2G/TiktokStreakSaver"
+private const val AZENITH_URL = "https://github.com/Liliya2727/AZenith"
+private const val SPECTER_URL = "https://github.com/dpejoh/specter"
 
 private val CHAT_ORDER_VALUES = listOf("mixed", "friends_first", "groups_first")
 
@@ -82,6 +83,7 @@ fun SettingsScreen(
     onOpenUrl: (String) -> Unit,
     onEditMessages: () -> Unit,
     onOpenLog: () -> Unit,
+    onOpenColors: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui = model.ui
@@ -98,7 +100,7 @@ fun SettingsScreen(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalContentBottomPadding.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ScreenHeader("Settings", modifier = Modifier.entrance(0, entrance))
@@ -143,6 +145,7 @@ fun SettingsScreen(
                         if (fixedTime) {
                             Row(
                                 Modifier
+                                    .popupSource()
                                     .fillMaxWidth()
                                     .bleedX(RowBleed)
                                     .clip(MaterialTheme.shapes.medium)
@@ -212,6 +215,7 @@ fun SettingsScreen(
                     else -> "Random, ${pool.messages.size} built-in messages"
                 },
                 action = "Edit",
+                tone = Tone.Secondary,
                 onClick = onEditMessages,
             )
             HorizontalDivider(color = colors.outlineVariant)
@@ -248,12 +252,14 @@ fun SettingsScreen(
                 subtitle = if (ui.ignoringBatteryOptimizations) "Unrestricted. Good." else "Android may delay runs. Set this app to Unrestricted.",
                 good = ui.ignoringBatteryOptimizations,
                 action = "Open",
+                tone = Tone.Tertiary,
             ) { openSettings(context, Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
             ActionRow(
                 title = "Exact alarms",
                 subtitle = if (ui.exactAlarmsAllowed) "Allowed. Runs start on time." else "Not allowed. Runs can be a few minutes late.",
                 good = ui.exactAlarmsAllowed,
                 action = "Open",
+                tone = Tone.Success,
             ) {
                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
@@ -267,6 +273,7 @@ fun SettingsScreen(
                 subtitle = if (ui.notificationsAllowed) "On. You see the result of every run." else "Off. You will not see results.",
                 good = ui.notificationsAllowed,
                 action = "Open",
+                tone = Tone.Secondary,
             ) {
                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -280,11 +287,12 @@ fun SettingsScreen(
 
         AppearanceCard(
             dynamicColor = model.dynamicColor,
-            onDynamicColorChange = { model.updateDynamicColor(it) },
+            accent = model.accent,
+            onOpenColors = onOpenColors,
             modifier = Modifier.entrance(5, entrance),
         )
 
-        NerdStatsCard(
+        DiagnosticsCard(
             model = model,
             onOpenLog = onOpenLog,
             onOpenUrl = onOpenUrl,
@@ -328,20 +336,33 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onOpenUrl(REPO_URL) }) {
-                    Text("Source code", style = MaterialTheme.typography.labelLarge)
-                }
-                TextButton(onClick = { onOpenUrl(ORIGINAL_URL) }) {
-                    Text("Original app", style = MaterialTheme.typography.labelLarge)
-                }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ActionChip("Source code", tone = Tone.Primary, onClick = { onOpenUrl(REPO_URL) })
+                ActionChip("Original app", tone = Tone.Secondary, onClick = { onOpenUrl(ORIGINAL_URL) })
+            }
+            HorizontalDivider(color = colors.outlineVariant)
+            Text("Credits", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "The frosted glass, floating bottom bar and popup animations are inspired by AZenith (by Zexshia) and Specter (by dpejoh). Thank you both.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ActionChip("AZenith", tone = Tone.Tertiary, onClick = { onOpenUrl(AZENITH_URL) })
+                ActionChip("Specter", tone = Tone.Success, onClick = { onOpenUrl(SPECTER_URL) })
             }
         }
     }
 
     if (editingName) {
         var name by remember { mutableStateOf(ui.session.displayName) }
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { editingName = false },
             title = { Text("Your name") },
             text = {
@@ -354,15 +375,16 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Save",
                     onClick = {
                         editingName = false
                         model.setDisplayName(name)
                     },
                     enabled = name.isNotBlank(),
-                ) { Text("Save") }
+                )
             },
-            dismissButton = { TextButton(onClick = { editingName = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { editingName = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 
@@ -372,37 +394,39 @@ fun SettingsScreen(
             initialMinute = settings.fixedMinute,
             is24Hour = true,
         )
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { pickingTime = false },
             title = { Text("Time of day") },
-            text = { TimePicker(state = state) },
+            text = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) } },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Save",
                     onClick = {
                         pickingTime = false
                         model.setFixedTime(state.hour, state.minute)
                     },
-                ) { Text("Save") }
+                )
             },
-            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { pickingTime = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 
     if (confirmLogout) {
-        AlertDialog(
+        PopupDialog(
             onDismissRequest = { confirmLogout = false },
             title = { Text("Log out of TikTok?") },
             text = { Text("This clears the TikTok login stored by this app and pauses automation until you log in again. Your friends and history stay.") },
             confirmButton = {
-                TextButton(
+                DialogButton(
+                    "Log out",
                     onClick = {
                         confirmLogout = false
                         model.logout()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error),
-                ) { Text("Log out") }
+                    kind = DialogButtonKind.Danger,
+                )
             },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirmLogout = false }, kind = DialogButtonKind.Tonal) },
         )
     }
 }
@@ -421,48 +445,47 @@ private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Dynamic color (Material You / Monet) switch with a live preview of the current palette. The
- * swatches and the whole app glide to the new colors when it is flipped.
+ * The entry to the Colors screen: shows which palette is active as a strip of dots (the dots hop
+ * when it changes). The choice itself, "System (Dynamic)" or one of the basic colors, is made there.
  */
 @Composable
 private fun AppearanceCard(
     dynamicColor: Boolean,
-    onDynamicColorChange: (Boolean) -> Unit,
+    accent: Accent,
+    onOpenColors: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val wallpaper = dynamicColor && supportsDynamicColor
+    val name = if (wallpaper) "System (Dynamic)" else accent.label
     SectionCard(title = "Appearance", modifier = modifier) {
-        SwitchRow(
-            title = "Dynamic color",
-            subtitle = if (supportsDynamicColor) {
-                "Take the app's colors from your wallpaper (Material You). Off uses the blue Fitbit palette."
-            } else {
-                "Needs Android 12 or newer. The blue Fitbit palette is used."
-            },
-            checked = dynamicColor && supportsDynamicColor,
-            onCheckedChange = onDynamicColorChange,
-            enabled = supportsDynamicColor,
+        ActionRow(
+            title = "Colors",
+            subtitle = "Accent palette and Monet dynamic theme",
+            action = "Choose",
+            tone = Tone.Tertiary,
+            onClick = onOpenColors,
         )
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
-                .background(colors.surfaceContainerHigh)
+                .background(colors.surfaceContainerHigh.copy(alpha = 0.7f))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             listOf(colors.primary, colors.secondary, colors.tertiary, colors.primaryContainer, Fit.colors.tealContainer)
                 .forEachIndexed { index, swatch ->
-                    Swatch(swatch, index, dynamicColor)
+                    Swatch(swatch, index, name)
                 }
             Spacer(Modifier.weight(1f))
             AnimatedContent(
-                targetState = if (dynamicColor && supportsDynamicColor) "Wallpaper" else "Fitbit blue",
+                targetState = name,
                 transitionSpec = { rollingText() },
                 label = "paletteName",
-            ) { name ->
-                Text(name, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            ) { label ->
+                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
             }
         }
     }
@@ -470,7 +493,7 @@ private fun AppearanceCard(
 
 /** One palette dot. On every switch flip the dots hop one after another, like a little wave. */
 @Composable
-private fun Swatch(color: Color, index: Int, trigger: Boolean) {
+private fun Swatch(color: Color, index: Int, trigger: Any) {
     val hop = remember { Animatable(1f) }
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(trigger) {
@@ -527,7 +550,7 @@ private fun SessionCard(
                     color = if (session.valid) Fit.colors.onTealContainer else colors.error,
                 )
             }
-            IconButton(onClick = onEditName) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
+            IconButton(onClick = onEditName, modifier = Modifier.popupSource()) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
         }
         // Filled, colored pills: the old outlined ones had no fill and nearly vanished on the teal card.
         // FlowRow puts the second button on its own line when both do not fit.

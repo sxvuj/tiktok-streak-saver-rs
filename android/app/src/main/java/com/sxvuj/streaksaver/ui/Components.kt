@@ -119,7 +119,10 @@ fun ScreenHeader(
     }
 }
 
-/** A large rounded card with an optional bold title. */
+/**
+ * A large rounded card with an optional bold title. It is frosted glass: the container color is
+ * translucent, so the soft aurora behind the screen shows through, with a light edge on top.
+ */
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
@@ -131,7 +134,8 @@ fun SectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
+        colors = CardDefaults.cardColors(containerColor = glassFill(containerColor), contentColor = contentColor),
+        border = glassBorder(),
     ) {
         Column(
             Modifier
@@ -205,7 +209,91 @@ fun SwitchRow(
     }
 }
 
-/** A tappable settings row: bold title, explanation and a chevron-less action label. */
+/**
+ * The colors a text action can have. Each one is a container and label color pair of the theme, so
+ * tappable words never look like plain text: they are always a colored pill.
+ */
+enum class Tone { Primary, Secondary, Tertiary, Success, Danger }
+
+@Composable
+private fun toneContainer(tone: Tone): Color = when (tone) {
+    Tone.Primary -> MaterialTheme.colorScheme.primaryContainer
+    Tone.Secondary -> MaterialTheme.colorScheme.secondaryContainer
+    Tone.Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
+    Tone.Success -> Fit.colors.tealContainer
+    Tone.Danger -> MaterialTheme.colorScheme.errorContainer
+}
+
+@Composable
+private fun toneContent(tone: Tone): Color = when (tone) {
+    Tone.Primary -> MaterialTheme.colorScheme.onPrimaryContainer
+    Tone.Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
+    Tone.Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
+    Tone.Success -> Fit.colors.onTealContainer
+    Tone.Danger -> MaterialTheme.colorScheme.onErrorContainer
+}
+
+/** The look of a text action, without the tap handling (rows that are tappable as a whole use it). */
+@Composable
+private fun ToneLabel(text: String, tone: Tone, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val container = toneContainer(tone)
+    val content = toneContent(tone)
+    Text(
+        text,
+        modifier
+            .clip(CircleShape)
+            .background(if (enabled) container else container.copy(alpha = 0.4f))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.ExtraBold,
+        color = if (enabled) content else content.copy(alpha = 0.5f),
+        maxLines = 1,
+    )
+}
+
+/**
+ * A text action ("Turn all on", "Source code", "Show another"): a small colored pill instead of a
+ * bare TextButton. Pick the [tone] so neighbouring actions get different colors.
+ */
+@Composable
+fun ActionChip(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: Tone = Tone.Primary,
+    enabled: Boolean = true,
+) {
+    val source = remember { MutableInteractionSource() }
+    val container = toneContainer(tone)
+    val content = toneContent(tone)
+    Box(
+        modifier
+            .popupSource()
+            .pressScale(source, 0.94f)
+            .clip(CircleShape)
+            .background(if (enabled) container else container.copy(alpha = 0.4f))
+            .clickable(
+                enabled = enabled,
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (enabled) content else content.copy(alpha = 0.5f),
+            maxLines = 1,
+        )
+    }
+}
+
+/** A tappable settings row: bold title, explanation and a colored action label. */
 @Composable
 fun ActionRow(
     title: String,
@@ -213,10 +301,12 @@ fun ActionRow(
     modifier: Modifier = Modifier,
     good: Boolean = true,
     action: String? = null,
+    tone: Tone = Tone.Primary,
     onClick: () -> Unit,
 ) {
     Row(
         modifier
+            .popupSource()
             .fillMaxWidth()
             .bleedX(RowBleed)
             .clip(MaterialTheme.shapes.medium)
@@ -239,12 +329,7 @@ fun ActionRow(
             )
         }
         if (action != null) {
-            Text(
-                action,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            ToneLabel(action, tone)
         }
     }
 }
@@ -436,6 +521,7 @@ fun PillButton(
     Button(
         onClick = onClick,
         modifier = modifier
+            .popupSource()
             .pressScale(source)
             .heightIn(min = 52.dp),
         enabled = enabled,
@@ -458,6 +544,7 @@ fun PillTonalButton(
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier
+            .popupSource()
             .pressScale(source)
             .heightIn(min = 52.dp),
         enabled = enabled,
@@ -479,6 +566,7 @@ fun PillOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         modifier = modifier
+            .popupSource()
             .pressScale(source)
             .heightIn(min = 52.dp),
         enabled = enabled,
@@ -489,7 +577,10 @@ fun PillOutlinedButton(
             if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
         ),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
         contentPadding = PillPadding,
         interactionSource = source,
     ) { PillLabel(text, icon) }

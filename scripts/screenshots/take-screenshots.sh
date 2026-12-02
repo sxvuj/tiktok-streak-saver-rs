@@ -3,7 +3,7 @@
 #
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
-# every screen in light and dark theme, plus the Stats for nerds panel and the live log.
+# every screen in light and dark theme, plus the Colors screen and the live log popup.
 #
 # Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
 # Output: screenshots/*.png (override with SHOTS_OUT)
@@ -97,17 +97,27 @@ shot() { # name
 tap() { # text [attribute]
   dump
   local xy
-  xy="$(python3 - "$TMP/ui.xml" "$1" "${2:-text}" <<'PY'
+  xy="$(python3 - "$TMP/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
+# Content scrolls behind the floating bar and stays in the UI tree, so a plain text "Friends" can sit
+# lower than the tab. Prefer clickable nodes, then nodes that carry the name as content-desc
+# (a tab icon does), then take the lowest.
 best = None
-pattern = r'<node[^>]*?%s="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % (sys.argv[3], re.escape(sys.argv[2]))
-for m in re.finditer(pattern, xml):
-    x1, y1, x2, y2 = map(int, m.groups())
-    if best is None or y1 > best[1]:
-        best = ((x1 + x2) // 2, (y1 + y2) // 2, y1)
+for m in re.finditer(r'<node\b[^>]*?>', xml):
+    node = m.group(0)
+    if not re.search(r'(?:text|content-desc)="%s"' % re.escape(sys.argv[2]), node):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    # The icon of a tab carries the tab name as content-desc, while content has it as text.
+    key = ('clickable="true"' in node, 'content-desc="%s"' % sys.argv[2] in node, y1)
+    if best is None or key > best[0]:
+        best = (key, (x1 + x2) // 2, (y1 + y2) // 2)
 if best:
-    print(best[0], best[1])
+    print(best[1], best[2])
 PY
 )"
   if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
@@ -144,21 +154,24 @@ launch
 tab 3 "Settings"
 scroll_to "Edit messages" && tap "Edit messages" && tap "Random list" && shot "messages"
 
-# Stats for nerds: switch it on in Settings, then show the panel over Home and the full log.
+# The Diagnostics card in Settings and the live log popup that grows out of it.
 launch
 tab 3 "Settings"
 scroll_to "Live log"
-shot "settings-nerd"
-tap "Stats for nerds"
-sleep 2
-tab 0 "Today"
-sleep 3
-shot "nerd-overlay"
-tap "Open the full log" content-desc && sleep 2 && shot "live-log"
+shot "settings-diagnostics"
+tap "Live log" && sleep 2 && shot "live-log"
 adb shell input keyevent 4
 sleep 1
-# Switch it off again so the dark shots are clean.
-tap "Turn off stats for nerds" content-desc || true
+
+# The Colors screen: pick a basic color first so the picker shows a selected tile.
+launch
+tab 3 "Settings"
+scroll_to "Colors"
+tap "Colors" && sleep 1 && tap "Purple" && sleep 2 && shot "colors"
+# Back to blue so the dark shots keep the default palette.
+tap "Blue" && sleep 1
+adb shell input keyevent 4
+sleep 1
 
 adb shell cmd uimode night yes
 sleep 2
