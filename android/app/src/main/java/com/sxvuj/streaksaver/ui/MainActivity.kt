@@ -215,9 +215,12 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
         LocalContentBottomPadding provides bottomSpace,
     ) {
         Box(Modifier.fillMaxSize().trackPopupOrigin()) {
-            // Everything that glass blurs: the page background and the screens. The bar and the
-            // popups are drawn above it, so they can show a blurred copy of it. The background is
-            // opaque on purpose: it is part of what gets blurred.
+          // The page: screens, bottom bar and snackbars. While a popup is open the whole of it is
+          // blurred (popupPageBlur) and dimmed by the popup's scrim. The popups are drawn above.
+          Box(Modifier.fillMaxSize().popupPageBlur(popups)) {
+            // The screens. glassSource records them so the strip behind the bottom bar can be drawn
+            // blurred (see Glass.kt). The background is opaque on purpose: it is part of what gets
+            // blurred.
             Box(Modifier.fillMaxSize().glassSource(backdrop).background(colors.background)) {
                 // On Android 15 the window no longer resizes for the keyboard, so every screen has to make room
                 // for it itself.
@@ -267,17 +270,19 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                 }
             }
 
-            // A soft fade under the bar, so page text never runs into it.
+            // A soft fade under the gap below the bar (the system navigation bar area), so page text
+            // never runs into the gesture handle. It stops at the bar: a fade behind the bar itself
+            // would cover the blurred strip that makes the bar frosted.
             val scrimAlpha by animateFloatAsState(if (barVisible) 1f else 0f, Motion.defaultEffects(), label = "navScrim")
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(navBottom + BAR_HEIGHT + BAR_GAP + 24.dp)
+                    .height(navBottom + BAR_GAP + 10.dp)
                     .graphicsLayer { alpha = scrimAlpha }
                     .background(
                         Brush.verticalGradient(
-                            listOf(colors.background.copy(alpha = 0f), colors.background.copy(alpha = 0.94f)),
+                            listOf(colors.background.copy(alpha = 0f), colors.background.copy(alpha = 0.92f)),
                         ),
                     ),
             )
@@ -304,17 +309,18 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                 )
             }
 
-            if (showLog) {
-                LiveLogPopup(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
-            }
-            PopupLayers(popups)
-
             SnackbarHost(
                 snackbar,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = snackbarSpace),
             )
+          }
+
+            if (showLog) {
+                LiveLogPopup(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
+            }
+            PopupLayers(popups)
         }
     }
 }
@@ -335,9 +341,9 @@ private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Mod
     GlassSurface(
         modifier = modifier,
         shape = CircleShape,
-        tint = colors.surfaceContainer.copy(alpha = if (dark) 0.90f else 0.92f),
+        tint = colors.surfaceContainer.copy(alpha = if (dark) 0.88f else 0.90f),
         fallback = colors.surfaceContainer,
-        blur = 32.dp,
+        blur = 28.dp,
     ) {
         Row(
             Modifier.padding(6.dp),

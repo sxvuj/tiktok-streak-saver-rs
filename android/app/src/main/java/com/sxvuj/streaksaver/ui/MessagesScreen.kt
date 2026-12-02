@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,7 +36,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -151,9 +152,14 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
         ) {
             item(key = "title") {
                 Row(Modifier.entrance(0, entrance, key = "title"), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { back() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
+                    ToneIconButton(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        "Back",
+                        onClick = { back() },
+                        tone = Tone.Secondary,
+                        size = 48.dp,
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Text("Messages", style = MaterialTheme.typography.headlineLarge)
                 }
             }
@@ -505,7 +511,9 @@ private fun MessageRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit, m
                 )
             }
         }
-        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit message") }
-        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete message") }
+        ToneIconButton(Icons.Filled.Edit, "Edit message", onClick = onEdit, tone = Tone.Primary, size = 40.dp)
+        Spacer(Modifier.width(6.dp))
+        ToneIconButton(Icons.Filled.Delete, "Delete message", onClick = onDelete, tone = Tone.Danger, size = 40.dp)
+        Spacer(Modifier.width(4.dp))
     }
 }

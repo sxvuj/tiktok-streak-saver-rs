@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -63,7 +65,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,11 +86,14 @@ import androidx.compose.ui.util.lerp
  *
  * Every popup in the app (dialogs, menus, the live log) is a PopupPanel. A panel does not open a
  * system window: it hands its content to the PopupHost at the app root, which draws it above the
- * screens. That is what makes the animation of the Android 16 quick settings possible. The panel
- * grows out of the element that was tapped (a container transform): a rounded glass surface expands
- * from that element's bounds to the popup's own bounds while the tile color turns into glass, the
- * scrim fades in, and the content fades in once the surface is mostly open. Closing plays the same
- * thing backwards, into the element it came from.
+ * screens. That is what makes the animation of the Android 16 quick settings and of AZenith
+ * possible: a container transform out of the element that was tapped.
+ *
+ * The popup is one thing, surface and content together. It starts as a smaller copy of itself
+ * sitting on the tapped element and grows to its own place on a spring, content scaling with it
+ * (never a surface growing under text that already has its final size). It fades in over the
+ * first third, so the tapped tile seems to turn into the popup, and closing plays the same thing
+ * backwards into the tile. While it opens, the page behind it dims and blurs.
  *
  * Which element was tapped is tracked by PopupOrigin. Buttons and rows mark themselves with
  * Modifier.popupSource(); a popup that was not opened by such an element grows out of the last
@@ -161,8 +165,12 @@ internal class PopupEntry(
     val anchored: Boolean,
     val corner: Dp,
     val scrim: Float,
+    /** How far the page behind is blurred while this popup is fully open. */
+    val blur: Dp,
     val padding: Dp,
 ) {
+    /** 0 is closed (the tapped element), 1 is open. Springs a little past 1 when opening. */
+    val progress = Animatable(0f)
     var leaving by mutableStateOf(false)
     var onDismiss: () -> Unit = {}
     var modifier: Modifier by mutableStateOf<Modifier>(Modifier)
@@ -181,9 +189,29 @@ class PopupHost {
     internal fun remove(entry: PopupEntry) {
         entries.remove(entry)
     }
+
+    /** How far the page behind the popups is blurred right now, in pixels. Read in the draw phase. */
+    internal fun pageBlurPx(density: Density): Float {
+        var best = 0f
+        for (entry in entries) {
+            val reach = (entry.progress.value / 0.6f).coerceIn(0f, 1f)
+            best = maxOf(best, with(density) { entry.blur.toPx() } * reach)
+        }
+        return best
+    }
 }
 
 val LocalPopupHost = staticCompositionLocalOf<PopupHost?> { null }
+
+/**
+ * Blurs everything it is applied to while a popup is open, more as the popup opens. This is the
+ * "frosted" part of a popup: the page behind it turns into a soft wash of color, and the popup is a
+ * nearly opaque surface on top. Before Android 12 there is no blur and only the scrim dims the page.
+ */
+fun Modifier.popupPageBlur(host: PopupHost): Modifier = graphicsLayer {
+    val px = host.pageBlurPx(this)
+    renderEffect = if (px >= 1f && blurSupported) BlurEffect(px, px, TileMode.Clamp) else null
+}
 
 /** Draws the popups of [host]. Put it above everything else at the app root. */
 @Composable
@@ -193,141 +221,77 @@ fun PopupLayers(host: PopupHost) {
     }
 }
 
-private class RevealShape(private val rect: Rect, private val radius: Float) : Shape {
+/** A rounded rectangle the size of the layer it clips, with a radius that can change every frame. */
+private class CornerShape(private val radius: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = radius.coerceAtMost(minOf(rect.width, rect.height) / 2f).coerceAtLeast(0f)
-        return Outline.Rounded(RoundRect(rect, CornerRadius(r, r)))
+        val r = radius.coerceAtMost(minOf(size.width, size.height) / 2f).coerceAtLeast(0f)
+        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
     }
-}
-
-private fun Rect.scaled(factor: Float): Rect {
-    val halfW = width * factor / 2f
-    val halfH = height * factor / 2f
-    return Rect(center.x - halfW, center.y - halfH, center.x + halfW, center.y + halfH)
 }
 
 /** Corner radius of the element a popup grows from. */
 private val OriginCorner = 28.dp
 
+/**
+ * How big the popup is when it starts, as a share of its final size. A wide tile gives a big start
+ * (the popup is nearly the tile); a small button gives the smallest start, and the popup then grows
+ * mostly out of nothing while it fades in.
+ */
+private fun startScale(from: Rect?, to: Rect): Float {
+    if (from == null || to.width < 1f) return 0.72f
+    return (from.width / to.width).coerceIn(0.45f, 0.9f)
+}
+
 @Composable
 private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     val colors = MaterialTheme.colorScheme
-    val backdrop = LocalGlassBackdrop.current
     val dark = isDarkSurface()
     val border = glassBorder()
-    val blurPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val progress = remember { Animatable(0f) }
+    val progress = entry.progress
     var target by remember { mutableStateOf(Rect.Zero) }
     var ready by remember { mutableStateOf(false) }
-    val blurred = backdrop != null && blurSupported
 
-    val seed = colors.primaryContainer
-    // Frosted, not clear: the tint is nearly opaque, so the blur only shows as a soft wash and text
-    // reads well even on phones without blur support.
-    val glass = colors.surfaceContainerHigh.copy(alpha = if (dark) 0.94f else 0.96f)
-    val solid = colors.surfaceContainerHigh
-
-    fun rectAt(t: Float): Rect {
-        val to = target
-        val from = entry.origin ?: to.scaled(0.55f)
-        return Rect(
-            lerp(from.left, to.left, t),
-            lerp(from.top, to.top, t),
-            lerp(from.right, to.right, t),
-            lerp(from.bottom, to.bottom, t),
-        )
-    }
+    // Frosted: nearly opaque, over a page that is already blurred and dimmed. Before Android 12 the
+    // surface is fully opaque, since there is no blur to make the see-through part readable.
+    val alpha = if (!blurSupported) 1f else if (dark) 0.96f else 0.97f
+    val surface = colors.surfaceContainerHigh.copy(alpha = alpha)
+    val veil = colors.surfaceContainerHigh
 
     LaunchedEffect(ready, entry.leaving) {
         when {
             entry.leaving && !ready -> host.remove(entry)
             entry.leaving -> {
-                progress.animateTo(0f, tween(durationMillis = 230, easing = Motion.EmphasizedAccelerate))
+                progress.animateTo(0f, tween(durationMillis = 210, easing = Motion.EmphasizedAccelerate))
                 host.remove(entry)
             }
-            ready -> progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 380f))
+            ready -> progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
         }
     }
 
     BackHandler(enabled = !entry.leaving) { entry.onDismiss() }
 
     Box(Modifier.fillMaxSize()) {
-        // The dimming scrim. A tap outside the popup closes it, like a dialog.
+        // The dimming scrim comes up fast, before the popup is half open, like AZenith's. A tap
+        // outside the popup closes it, like a dialog.
         Box(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val alpha = (progress.value * entry.scrim).coerceIn(0f, entry.scrim)
-                    drawRect(Color.Black.copy(alpha = alpha))
+                    val reach = (progress.value / 0.5f).coerceIn(0f, 1f)
+                    drawRect(Color.Black.copy(alpha = entry.scrim * reach))
                 }
                 .pointerInput(entry) {
                     detectTapGestures { if (!entry.leaving) entry.onDismiss() }
                 },
         )
 
-        // The glass surface: a screen-sized layer clipped to the growing rounded rectangle.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val t = progress.value
-                    clip = true
-                    alpha = if (ready) 1f else 0f
-                    shape = RevealShape(
-                        rectAt(t),
-                        lerp(OriginCorner.toPx(), entry.corner.toPx(), t.coerceIn(0f, 1f)),
-                    )
-                },
-        ) {
-            if (blurred && backdrop != null) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp) }
-                        .drawBehind { drawLayer(backdrop.layer) },
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        // The surface starts as the color of a tile and turns into glass while it grows.
-                        val mix = (progress.value / 0.45f).coerceIn(0f, 1f)
-                        val end = if (blurred) glass else solid
-                        drawRect(androidx.compose.ui.graphics.lerp(seed, end, mix))
-                    },
-            )
-        }
-
-        // Its light edge.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    if (!ready) return@drawBehind
-                    val t = progress.value
-                    val r = rectAt(t)
-                    val radius = lerp(OriginCorner.toPx(), entry.corner.toPx(), t.coerceIn(0f, 1f))
-                        .coerceAtMost(minOf(r.width, r.height) / 2f)
-                        .coerceAtLeast(0f)
-                    drawRoundRect(
-                        brush = border.brush,
-                        topLeft = Offset(r.left, r.top),
-                        size = Size(r.width, r.height),
-                        cornerRadius = CornerRadius(radius, radius),
-                        alpha = (t * 2f).coerceIn(0f, 1f),
-                        style = Stroke(width = border.width.toPx()),
-                    )
-                },
-        )
-
-        // The content sits at its final place from the start; it fades in as the surface opens.
         val body: @Composable (Modifier) -> Unit = { bodyModifier ->
             PopupBody(
                 entry = entry,
                 modifier = bodyModifier,
-                progress = { progress.value },
-                rectAt = ::rectAt,
+                surface = surface,
+                veil = veil,
+                border = border,
                 target = { target },
                 onBounds = {
                     target = it
@@ -366,28 +330,70 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     }
 }
 
+/**
+ * The popup itself: surface and content as one layer. The layer is moved and scaled from the tapped
+ * element to its real place, the corners round off while it grows, and the content is veiled by the
+ * surface color until the popup is mostly open so text never shows up before there is room for it.
+ */
 @Composable
 private fun PopupBody(
     entry: PopupEntry,
     modifier: Modifier,
-    progress: () -> Float,
-    rectAt: (Float) -> Rect,
+    surface: Color,
+    veil: Color,
+    border: BorderStroke,
     target: () -> Rect,
     onBounds: (Rect) -> Unit,
 ) {
+    val density = LocalDensity.current
+    val originCorner = with(density) { OriginCorner.toPx() }
+    val endCorner = with(density) { entry.corner.toPx() }
+    val lift = with(density) { 18.dp.toPx() }
+    val hairline = with(density) { border.width.toPx() }
+
+    // The radius in the popup's own (unscaled) pixels: it starts as the tile's radius seen through
+    // the start scale, and ends as the popup's own.
+    fun cornerAt(t: Float, from: Rect?, to: Rect): Float {
+        val s0 = startScale(from, to)
+        return lerp(originCorner / s0, endCorner, t.coerceIn(0f, 1f))
+    }
+
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
             entry.modifier
                 .then(modifier)
                 .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                 .graphicsLayer {
-                    val t = progress()
-                    alpha = ((t - 0.30f) / 0.50f).coerceIn(0f, 1f)
+                    val t = entry.progress.value
                     val to = target()
+                    val from = entry.origin
+                    val s = lerp(startScale(from, to), 1f, t)
+                    scaleX = s
+                    scaleY = s
+                    if (from != null) {
+                        translationX = (from.center.x - to.center.x) * (1f - t)
+                        translationY = (from.center.y - to.center.y) * (1f - t)
+                    }
+                    alpha = (t / 0.30f).coerceIn(0f, 1f)
+                    shadowElevation = lift * alpha
+                    shape = CornerShape(cornerAt(t, from, to))
                     clip = true
-                    shape = RevealShape(
-                        rectAt(t).translate(-to.left, -to.top),
-                        lerp(OriginCorner.toPx(), entry.corner.toPx(), t.coerceIn(0f, 1f)),
+                }
+                .drawWithContent {
+                    val t = entry.progress.value
+                    drawRect(surface)
+                    drawContent()
+                    val hidden = 1f - ((t - 0.30f) / 0.45f).coerceIn(0f, 1f)
+                    if (hidden > 0f) drawRect(veil.copy(alpha = hidden))
+                    val r = cornerAt(t, entry.origin, target()).coerceAtMost(minOf(size.width, size.height) / 2f)
+                    val half = hairline / 2f
+                    drawRoundRect(
+                        brush = border.brush,
+                        topLeft = Offset(half, half),
+                        size = Size(size.width - hairline, size.height - hairline),
+                        cornerRadius = CornerRadius(r, r),
+                        alpha = (t * 2f).coerceIn(0f, 1f),
+                        style = Stroke(width = hairline),
                     )
                 }
                 // Swallows taps on the popup itself, so they do not reach the scrim and close it.
@@ -413,7 +419,8 @@ fun PopupPanel(
     modifier: Modifier = Modifier,
     anchored: Boolean = false,
     corner: Dp = 36.dp,
-    scrim: Float = 0.40f,
+    scrim: Float = 0.42f,
+    blur: Dp = 16.dp,
     padding: Dp = 24.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -425,6 +432,7 @@ fun PopupPanel(
             anchored = anchored,
             corner = corner,
             scrim = scrim,
+            blur = blur,
             padding = padding,
         ).also {
             it.onDismiss = onDismissRequest
@@ -489,6 +497,7 @@ fun PopupMenu(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() 
         anchored = true,
         corner = 28.dp,
         scrim = 0.10f,
+        blur = 0.dp,
         padding = 8.dp,
         content = content,
     )

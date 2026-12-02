@@ -42,7 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -550,7 +549,7 @@ private fun SessionCard(
                     color = if (session.valid) Fit.colors.onTealContainer else colors.error,
                 )
             }
-            IconButton(onClick = onEditName, modifier = Modifier.popupSource()) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
+            ToneIconButton(Icons.Filled.Edit, "Edit name", onClick = onEditName, tone = Tone.Tertiary)
         }
         // Filled, colored pills: the old outlined ones had no fill and nearly vanished on the teal card.
         // FlowRow puts the second button on its own line when both do not fit.

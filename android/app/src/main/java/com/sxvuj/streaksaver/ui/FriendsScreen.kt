@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Card
@@ -121,9 +120,13 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                         enter = scaleIn(Motion.fastSpatial()) + fadeIn(),
                         exit = scaleOut(Motion.fastEffects()) + fadeOut(),
                     ) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                        }
+                        ToneIconButton(
+                            Icons.Filled.Clear,
+                            "Clear search",
+                            onClick = { query = "" },
+                            tone = Tone.Secondary,
+                            size = 40.dp,
+                        )
                     }
                 },
                 shape = CircleShape,
@@ -141,9 +144,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(8.dp))
                 ActionChip("Turn all off", tone = Tone.Tertiary, onClick = { model.setAllEnabled(isGroup, false) })
                 Box(Modifier.weight(1f))
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.popupSource()) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                }
+                ToneIconButton(Icons.Filled.MoreVert, "More", onClick = { menuOpen = true }, tone = Tone.Primary)
                 if (menuOpen) {
                     // The menu grows out of the three dots button and closes back into it.
                     PopupMenu(onDismissRequest = { menuOpen = false }) {

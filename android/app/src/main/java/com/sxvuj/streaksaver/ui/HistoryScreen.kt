@@ -227,7 +227,7 @@ private fun RunCard(
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .graphicsLayer { rotationZ = chevron },
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.primary,
                     )
                 }
             }

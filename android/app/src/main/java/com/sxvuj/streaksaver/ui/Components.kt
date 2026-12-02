@@ -292,6 +292,49 @@ fun ActionChip(
     }
 }
 
+/**
+ * A round icon button that always has a color: a tinted container with the icon in the matching
+ * content color, never a bare gray icon. Pick the [tone] so neighbouring buttons differ (Edit is
+ * blue, Delete is red, More is blue, Clear is gray-blue). Popups it opens grow out of it.
+ */
+@Composable
+fun ToneIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: Tone = Tone.Primary,
+    enabled: Boolean = true,
+    size: Dp = 44.dp,
+) {
+    val source = remember { MutableInteractionSource() }
+    val container = toneContainer(tone)
+    val content = toneContent(tone)
+    Box(
+        modifier
+            .popupSource()
+            .pressScale(source, 0.88f)
+            .size(size)
+            .clip(CircleShape)
+            .background(if (enabled) container else container.copy(alpha = 0.4f))
+            .clickable(
+                enabled = enabled,
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) content else content.copy(alpha = 0.5f),
+            modifier = Modifier.size(size * 0.5f),
+        )
+    }
+}
+
 /** A tappable settings row: bold title, explanation and a colored action label. */
 @Composable
 fun ActionRow(
