@@ -1,6 +1,8 @@
 package com.sxvuj.streaksaver.ui
 
 import android.os.Build
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +40,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -92,6 +96,45 @@ class GlassBackdrop(
     /** The glass surface that is on screen right now, or null when there is none. */
     var region: GlassRegion? by mutableStateOf(null)
 
+    /** Read while the page draws; bumping it makes the page draw again (and refresh the strip). */
+    private var redraw by mutableIntStateOf(0)
+
+    /** True when the page was drawn, and so the strip refreshed, since the last pass began. */
+    private var refreshed = false
+
+    private var view: View? = null
+    private val check = Runnable {
+        // The pass is over. If it did not draw the page (only some layer inside it moved, such as a
+        // switch, a card sliding in or a ripple), the strip behind the glass is one frame old: ask for
+        // one more pass that does. That pass refreshes the strip, so this settles on its own.
+        if (!refreshed && region != null) redraw++
+    }
+    private val passListener = ViewTreeObserver.OnDrawListener {
+        refreshed = false
+        view?.let {
+            it.removeCallbacks(check)
+            it.post(check)
+        }
+    }
+
+    internal fun attach(target: View) {
+        view = target
+        target.viewTreeObserver.addOnDrawListener(passListener)
+    }
+
+    internal fun detach(target: View) {
+        target.removeCallbacks(check)
+        if (target.viewTreeObserver.isAlive) target.viewTreeObserver.removeOnDrawListener(passListener)
+        view = null
+    }
+
+    /** Called by the page's draw: it subscribes to [redraw] and records that this pass refreshed the strip. */
+    internal fun onPageDrawn() {
+        @Suppress("UNUSED_VARIABLE")
+        val subscribe = redraw
+        refreshed = true
+    }
+
     private var effectRadius = -1f
     private var effect: BlurEffect? = null
 
@@ -117,7 +160,13 @@ val LocalContentBottomPadding = compositionLocalOf { 0.dp }
 fun rememberGlassBackdrop(): GlassBackdrop {
     val content = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
-    return remember(content, frosted) { GlassBackdrop(content, frosted) }
+    val backdrop = remember(content, frosted) { GlassBackdrop(content, frosted) }
+    val view = LocalView.current
+    DisposableEffect(view, backdrop) {
+        backdrop.attach(view)
+        onDispose { backdrop.detach(view) }
+    }
+    return backdrop
 }
 
 /**
@@ -128,6 +177,7 @@ fun rememberGlassBackdrop(): GlassBackdrop {
 fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
     .onGloballyPositioned { backdrop.origin = it.positionInWindow() }
     .drawWithContent {
+        backdrop.onPageDrawn()
         val full = IntSize(size.width.toInt(), size.height.toInt())
         backdrop.content.record(this, layoutDirection, full) {
             this@drawWithContent.drawContent()

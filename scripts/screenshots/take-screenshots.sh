@@ -157,7 +157,7 @@ capture_glass() { # suffix
   adb shell input swipe 540 1250 540 1900 400
   sleep 1
   # Caught about a third of a second into the opening animation (the screenshot itself takes time).
-  TAP_SETTLE=0 tap "Edit name" && adb exec-out screencap -p > "$OUT/popup-opening$1.png"
+  TAP_SETTLE=0.12 tap "Edit name" && adb exec-out screencap -p > "$OUT/popup-opening$1.png"
   shot "popup-name$1"
   adb shell input keyevent 4
   sleep 1

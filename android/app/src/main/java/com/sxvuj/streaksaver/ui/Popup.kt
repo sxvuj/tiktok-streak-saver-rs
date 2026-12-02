@@ -253,7 +253,8 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
 
     // Frosted: nearly opaque, over a page that is already blurred and dimmed. Before Android 12 the
     // surface is fully opaque, since there is no blur to make the see-through part readable.
-    val alpha = if (!blurSupported) 1f else if (dark) 0.96f else 0.97f
+    // A menu has no blurred page behind it, so it must not be see-through at all.
+    val alpha = if (!blurSupported || entry.blur.value <= 0f) 1f else if (dark) 0.96f else 0.97f
     val surface = colors.surfaceContainerHigh.copy(alpha = alpha)
     val veil = colors.surfaceContainerHigh
 
