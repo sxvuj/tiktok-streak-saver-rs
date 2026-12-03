@@ -351,7 +351,13 @@ private fun ChatRow(
                 )
                 if (chat.consecutiveFailures > 0) {
                     Text(
-                        "Failed ${chat.consecutiveFailures} times in a row",
+                        // Three failed runs in a row turn a chat off by itself; say so, because this is
+                        // why the Today gauge can count one chat fewer than the list has.
+                        if (!chat.enabled && chat.consecutiveFailures >= 3) {
+                            "Turned off after ${chat.consecutiveFailures} failed runs in a row. Switch it on to try again."
+                        } else {
+                            "Failed ${chat.consecutiveFailures} times in a row"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error,
                     )

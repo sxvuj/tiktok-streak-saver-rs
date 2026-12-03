@@ -353,6 +353,7 @@ fun SettingsScreen(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Shown on this screen only") },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     singleLine = true,
                 )
