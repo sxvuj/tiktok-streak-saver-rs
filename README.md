@@ -33,6 +33,12 @@
   <img src="docs/images/showcase.png" width="100%" alt="Streak Saver RS screens: Friends list with per-chat switches, Settings with the Verify and Log out buttons, Today with the daily gauge, run History in dark theme, and the frosted glass floating bottom bar"/>
 </div>
 
+<div align="center">
+  <img src="docs/images/showcase-tilt.png" width="100%" alt="Five phones leaning on a diagonal: Today, Friends and Settings in light and dark, History, and the name popup"/>
+  <br>
+  <img src="docs/images/showcase-lineup.png" width="100%" alt="A lineup of five phones on a grid: History, Today, Settings, the Friends menu and Colors"/>
+</div>
+
 <details>
 <summary><b>All screenshots (light and dark)</b></summary>
 <br>
@@ -45,6 +51,10 @@
 | Message editor | Live log popup | Colors | Diagnostics card |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log popup"/> | <img src="docs/screenshots/colors.png" width="200" alt="Colors screen with System (Dynamic) and nine basic colors"/> | <img src="docs/screenshots/settings-diagnostics.png" width="200" alt="Diagnostics card in Settings"/> |
+
+| Name popup | Name popup, dark | Friends menu | Bar over scrolled text |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/popup-name.png" width="200" alt="Edit name popup over a blurred, dimmed Settings screen"/> | <img src="docs/screenshots/popup-name-dark.png" width="200" alt="Edit name popup, dark theme"/> | <img src="docs/screenshots/menu.png" width="200" alt="Friends menu with Import list, Export list and Remove all"/> | <img src="docs/screenshots/settings-scrolled.png" width="200" alt="Settings scrolled, with the frosted bottom bar over the text"/> |
 
 </details>
 
