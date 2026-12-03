@@ -371,7 +371,7 @@ fun GlassDiagnostics(backdrop: GlassBackdrop, modifier: Modifier = Modifier) {
                 frame
                     .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
                     .drawWithContent {
-                        backdrop.content.compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        backdrop.content.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
                         layer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
                         layer.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
                             translate(left = -pos.x, top = -pos.y) { drawLayer(backdrop.content) }
