@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -94,6 +95,7 @@ class GlassBackdrop(
     internal val content: GraphicsLayer,
     internal val frosted: GraphicsLayer,
     internal val copy: GraphicsLayer,
+    internal val copy2: GraphicsLayer,
 ) {
     /** Where the page sits in the window. */
     var origin: Offset by mutableStateOf(Offset.Zero)
@@ -166,7 +168,8 @@ fun rememberGlassBackdrop(): GlassBackdrop {
     val content = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
     val copy = rememberGraphicsLayer()
-    val backdrop = remember(content, frosted, copy) { GlassBackdrop(content, frosted, copy) }
+    val copy2 = rememberGraphicsLayer()
+    val backdrop = remember(content, frosted, copy, copy2) { GlassBackdrop(content, frosted, copy, copy2) }
     val view = LocalView.current
     DisposableEffect(view, backdrop) {
         backdrop.attach(view)
@@ -191,6 +194,14 @@ fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
         drawLayer(backdrop.content)
         // DIAGNOSTIC (temporary): a second, separately recorded copy of the page.
         backdrop.copy.record(this, layoutDirection, full) { this@drawWithContent.drawContent() }
+        // Same, but forcing the content to be drawn into the layer's own canvas.
+        backdrop.copy2.record(this, layoutDirection, full) {
+            val outer = this@drawWithContent.drawContext
+            val saved = outer.canvas
+            outer.canvas = this.drawContext.canvas
+            this@drawWithContent.drawContent()
+            outer.canvas = saved
+        }
         val region = backdrop.region
         if (region != null && blurSupported) drawFrostedStrip(backdrop, region, full)
     }
@@ -298,26 +309,24 @@ fun GlassSurface(
     }
 }
 
-// DIAGNOSTIC (temporary): does drawing the page layer a second time work, with and without blur?
+// DIAGNOSTIC (temporary): thumbnails of the recorded page layers. Empty frame = empty layer.
 @Composable
 fun GlassDiagnostics(backdrop: GlassBackdrop, modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    val r = with(density) { 10.dp.toPx() }
-    val frame = Modifier.size(70.dp).border(2.dp, Color.Magenta)
     @Composable
-    fun Probe(layerOf: () -> GraphicsLayer, blur: Boolean) {
-        var pos by remember { mutableStateOf(Offset.Zero) }
+    fun Thumb(layer: GraphicsLayer) {
         Box(
-            frame
-                .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
-                .graphicsLayer { if (blur) renderEffect = BlurEffect(r, r, TileMode.Clamp); clip = true }
-                .drawBehind { translate(left = -pos.x, top = -pos.y) { drawLayer(layerOf()) } },
+            Modifier.size(width = 54.dp, height = 120.dp).border(2.dp, Color.Magenta)
+                .background(Color.White)
+                .drawBehind {
+                    clipRect {
+                        androidx.compose.ui.graphics.drawscope.scale(0.05f, pivot = Offset.Zero) { drawLayer(layer) }
+                    }
+                },
         )
     }
     androidx.compose.foundation.layout.Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        Probe({ backdrop.content }, blur = false) // 1: page layer, no blur
-        Probe({ backdrop.copy }, blur = false) // 2: copy layer, no blur
-        Probe({ backdrop.content }, blur = true) // 3: page layer, blur
-        Probe({ backdrop.copy }, blur = true) // 4: copy layer, blur
+        Thumb(backdrop.content)
+        Thumb(backdrop.copy)
+        Thumb(backdrop.copy2)
     }
 }
