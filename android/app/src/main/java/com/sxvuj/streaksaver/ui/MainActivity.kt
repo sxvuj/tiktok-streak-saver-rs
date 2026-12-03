@@ -317,7 +317,6 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
             )
           }
 
-            GlassDiagnostics(backdrop, Modifier.align(Alignment.TopStart).padding(top = 150.dp, start = 4.dp))
             if (showLog) {
                 LiveLogPopup(model = model, onOpenUrl = onOpenUrl, onDismiss = { showLog = false })
             }

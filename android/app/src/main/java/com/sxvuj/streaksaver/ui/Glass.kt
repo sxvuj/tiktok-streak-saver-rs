@@ -1,7 +1,6 @@
 package com.sxvuj.streaksaver.ui
 
 import android.os.Build
-import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.BorderStroke
@@ -9,9 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,8 +32,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -95,8 +89,6 @@ class GlassRegion(
 class GlassBackdrop(
     internal val content: GraphicsLayer,
     internal val frosted: GraphicsLayer,
-    internal val copy: GraphicsLayer,
-    internal val copy2: GraphicsLayer,
 ) {
     /** Where the page sits in the window. */
     var origin: Offset by mutableStateOf(Offset.Zero)
@@ -168,9 +160,7 @@ val LocalContentBottomPadding = compositionLocalOf { 0.dp }
 fun rememberGlassBackdrop(): GlassBackdrop {
     val content = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
-    val copy = rememberGraphicsLayer()
-    val copy2 = rememberGraphicsLayer()
-    val backdrop = remember(content, frosted, copy, copy2) { GlassBackdrop(content, frosted, copy, copy2) }
+    val backdrop = remember(content, frosted) { GlassBackdrop(content, frosted) }
     val view = LocalView.current
     DisposableEffect(view, backdrop) {
         backdrop.attach(view)
@@ -190,19 +180,20 @@ fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
         backdrop.onPageDrawn()
         val full = IntSize(size.width.toInt(), size.height.toInt())
         backdrop.content.record(this, layoutDirection, full) {
-            this@drawWithContent.drawContent()
-        }
-        drawLayer(backdrop.content)
-        // DIAGNOSTIC (temporary): a second, separately recorded copy of the page.
-        backdrop.copy.record(this, layoutDirection, full) { this@drawWithContent.drawContent() }
-        // Same, but forcing the content to be drawn into the layer's own canvas.
-        backdrop.copy2.record(this, layoutDirection, full) {
+            // drawContent() draws into the canvas of the scope it is called on, which is this node's
+            // canvas, not the layer's. Without pointing that canvas at the layer for the duration of
+            // the call, the page is drawn straight to the screen and the layer is recorded empty, so
+            // everything built from it (the blurred strip) is empty too.
             val outer = this@drawWithContent.drawContext
             val saved = outer.canvas
             outer.canvas = this.drawContext.canvas
-            this@drawWithContent.drawContent()
-            outer.canvas = saved
+            try {
+                this@drawWithContent.drawContent()
+            } finally {
+                outer.canvas = saved
+            }
         }
+        drawLayer(backdrop.content)
         val region = backdrop.region
         if (region != null && blurSupported) drawFrostedStrip(backdrop, region, full)
     }
@@ -230,18 +221,9 @@ private fun DrawScope.drawFrostedStrip(backdrop: GlassBackdrop, region: GlassReg
     translate(left = region.topLeft.x, top = region.topLeft.y) {
         clipPath(region.outline) {
             translate(left = x0 - region.topLeft.x, top = y0 - region.topLeft.y) { drawLayer(layer) }
-            // DIAGNOSTIC (temporary): a red wash proves the strip is drawn.
-            drawRect(Color.Red.copy(alpha = 0.25f), size = region.size)
         }
     }
-    if (diagCount++ < 400) {
-        Log.d("GlassDiag", "strip#$diagCount region=${region.topLeft} ${region.size} blur=${region.blurPx} " +
-            "crop=($x0,$y0 ${w}x$h) page=$full origin=${backdrop.origin} effect=${layer.renderEffect} " +
-            "layerSize=${layer.size} contentSize=${backdrop.content.size}")
-    }
 }
-
-private var diagCount = 0
 
 @Composable
 fun isDarkSurface(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -307,27 +289,5 @@ fun GlassSurface(
     ) {
         Box(Modifier.matchParentSize().background(if (frosted) tint else fallback))
         content()
-    }
-}
-
-// DIAGNOSTIC (temporary): thumbnails of the recorded page layers. Empty frame = empty layer.
-@Composable
-fun GlassDiagnostics(backdrop: GlassBackdrop, modifier: Modifier = Modifier) {
-    @Composable
-    fun Thumb(layer: GraphicsLayer) {
-        Box(
-            Modifier.size(width = 54.dp, height = 120.dp).border(2.dp, Color.Magenta)
-                .background(Color.White)
-                .drawBehind {
-                    clipRect {
-                        scale(0.05f, pivot = Offset.Zero) { drawLayer(layer) }
-                    }
-                },
-        )
-    }
-    androidx.compose.foundation.layout.Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        Thumb(backdrop.content)
-        Thumb(backdrop.copy)
-        Thumb(backdrop.copy2)
     }
 }
