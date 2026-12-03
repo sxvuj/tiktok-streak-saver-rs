@@ -93,6 +93,7 @@ class GlassRegion(
 class GlassBackdrop(
     internal val content: GraphicsLayer,
     internal val frosted: GraphicsLayer,
+    internal val copy: GraphicsLayer,
 ) {
     /** Where the page sits in the window. */
     var origin: Offset by mutableStateOf(Offset.Zero)
@@ -164,7 +165,8 @@ val LocalContentBottomPadding = compositionLocalOf { 0.dp }
 fun rememberGlassBackdrop(): GlassBackdrop {
     val content = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
-    val backdrop = remember(content, frosted) { GlassBackdrop(content, frosted) }
+    val copy = rememberGraphicsLayer()
+    val backdrop = remember(content, frosted, copy) { GlassBackdrop(content, frosted, copy) }
     val view = LocalView.current
     DisposableEffect(view, backdrop) {
         backdrop.attach(view)
@@ -187,6 +189,8 @@ fun Modifier.glassSource(backdrop: GlassBackdrop): Modifier = this
             this@drawWithContent.drawContent()
         }
         drawLayer(backdrop.content)
+        // DIAGNOSTIC (temporary): a second, separately recorded copy of the page.
+        backdrop.copy.record(this, layoutDirection, full) { this@drawWithContent.drawContent() }
         val region = backdrop.region
         if (region != null && blurSupported) drawFrostedStrip(backdrop, region, full)
     }
@@ -294,92 +298,26 @@ fun GlassSurface(
     }
 }
 
-// DIAGNOSTIC (temporary): ways to blur a copy of the page, side by side, to see which one works.
+// DIAGNOSTIC (temporary): does drawing the page layer a second time work, with and without blur?
 @Composable
 fun GlassDiagnostics(backdrop: GlassBackdrop, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
-    val r = with(density) { 14.dp.toPx() }
-    val frame = Modifier.size(80.dp).border(2.dp, Color.Magenta)
-    androidx.compose.foundation.layout.Column(modifier) {
-    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        // A: a recorded layer that carries the blur effect.
-        run {
-            val layer = rememberGraphicsLayer()
-            var pos by remember { mutableStateOf(Offset.Zero) }
-            Box(
-                frame
-                    .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
-                    .drawWithContent {
-                        layer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
-                        layer.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
-                            translate(left = -pos.x, top = -pos.y) { drawLayer(backdrop.content) }
-                        }
-                        drawLayer(layer)
-                    },
-            )
-        }
-        // B: graphicsLayer modifier with the effect, draws the page layer behind its content.
-        run {
-            var pos by remember { mutableStateOf(Offset.Zero) }
-            Box(
-                frame
-                    .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
-                    .graphicsLayer { renderEffect = BlurEffect(r, r, TileMode.Clamp); clip = true }
-                    .drawBehind { translate(left = -pos.x, top = -pos.y) { drawLayer(backdrop.content) } },
-            )
-        }
-        // C: like B with an offscreen compositing strategy.
-        run {
-            var pos by remember { mutableStateOf(Offset.Zero) }
-            Box(
-                frame
-                    .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
-                    .graphicsLayer {
-                        renderEffect = BlurEffect(r, r, TileMode.Clamp)
-                        clip = true
-                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                    }
-                    .drawBehind { translate(left = -pos.x, top = -pos.y) { drawLayer(backdrop.content) } },
-            )
-        }
-        // D: control. The same blur on a node whose content is ordinary composables.
-        Box(frame.graphicsLayer { renderEffect = BlurEffect(r, r, TileMode.Clamp); clip = true }.background(Color.White)) {
-            androidx.compose.material3.Text("CONTROL TEXT", color = Color.Black)
-        }
-        // E: blur on a node that draws an unrelated small recorded layer (not the page).
-        run {
-            val small = rememberGraphicsLayer()
-            Box(
-                frame
-                    .graphicsLayer { renderEffect = BlurEffect(r, r, TileMode.Clamp); clip = true }
-                    .drawWithContent {
-                        small.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
-                            drawRect(Color.White)
-                            drawCircle(Color.Black, radius = size.minDimension / 4)
-                        }
-                        drawLayer(small)
-                    },
-            )
-        }
+    val r = with(density) { 10.dp.toPx() }
+    val frame = Modifier.size(70.dp).border(2.dp, Color.Magenta)
+    @Composable
+    fun Probe(layerOf: () -> GraphicsLayer, blur: Boolean) {
+        var pos by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            frame
+                .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
+                .graphicsLayer { if (blur) renderEffect = BlurEffect(r, r, TileMode.Clamp); clip = true }
+                .drawBehind { translate(left = -pos.x, top = -pos.y) { drawLayer(layerOf()) } },
+        )
     }
-    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        // F: A, but the page layer is made an offscreen (hardware) layer first.
-        run {
-            val layer = rememberGraphicsLayer()
-            var pos by remember { mutableStateOf(Offset.Zero) }
-            Box(
-                frame
-                    .onGloballyPositioned { pos = it.positionInWindow() - backdrop.origin }
-                    .drawWithContent {
-                        backdrop.content.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
-                        layer.renderEffect = BlurEffect(r, r, TileMode.Clamp)
-                        layer.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
-                            translate(left = -pos.x, top = -pos.y) { drawLayer(backdrop.content) }
-                        }
-                        drawLayer(layer)
-                    },
-            )
-        }
-    }
+    androidx.compose.foundation.layout.Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        Probe({ backdrop.content }, blur = false) // 1: page layer, no blur
+        Probe({ backdrop.copy }, blur = false) // 2: copy layer, no blur
+        Probe({ backdrop.content }, blur = true) // 3: page layer, blur
+        Probe({ backdrop.copy }, blur = true) // 4: copy layer, blur
     }
 }
