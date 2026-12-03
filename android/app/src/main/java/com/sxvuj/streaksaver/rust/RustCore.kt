@@ -72,7 +72,8 @@ object RustCore {
 
     // --- A run in progress -------------------------------------------------------------------
     external fun buildRunPlanJson(storageDir: String, targetedIdsCsv: String): String
-    external fun runStartJson(storageDir: String, targetedIdsCsv: String): String
+    /** [nextRegularRunMs] is when the next scheduled (not retry) run is due, or 0 when unknown. */
+    external fun runStartJson(storageDir: String, targetedIdsCsv: String, nextRegularRunMs: Long): String
     external fun runCallbackJson(user: String, success: Boolean, error: String): String
     external fun runSkipRemaining(reason: String, inFlight: Boolean): Int
     external fun runFinishJson(): String

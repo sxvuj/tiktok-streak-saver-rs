@@ -1,7 +1,7 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 
 use crate::automation::{
-    build_run_plan_windowed_minutes, AutomationAction, AutomationConfig, RunStateMachine,
+    build_run_plan_for_schedule, AutomationAction, AutomationConfig, RunStateMachine,
 };
 use crate::error::Result;
 use crate::models::{FriendConfig, RunSummary};
@@ -27,10 +27,16 @@ impl RunSession {
     ///
     /// `targeted_ids` limits the run to specific chats (a manual retry); pass an empty slice for
     /// a normal run. When nothing needs sending the first action is already `Complete`.
+    ///
+    /// `next_regular_run` is when the next scheduled run (not an hourly retry) is due. A chat is
+    /// skipped only when the message it already has reaches that run in time, so the shell must
+    /// pass the real schedule. `None` means "unknown": the run then assumes it is itself a regular
+    /// run, which sends to everyone who was not messaged in the last half hour.
     pub fn start(
         storage: AppStorage,
         targeted_ids: &[String],
         now: DateTime<Utc>,
+        next_regular_run: Option<DateTime<Utc>>,
     ) -> Result<(Self, AutomationAction)> {
         let settings = storage.load_settings()?;
         let friends = storage.load_friends()?;
@@ -39,12 +45,15 @@ impl RunSession {
         } else {
             Some(targeted_ids)
         };
-        let plan = build_run_plan_windowed_minutes(
+        let period = settings.run_period_minutes();
+        let next_regular_run = next_regular_run.unwrap_or(now + Duration::minutes(period));
+        let plan = build_run_plan_for_schedule(
             &friends,
             ids,
             settings.chat_priority,
             now,
-            settings.skip_window_minutes(),
+            next_regular_run,
+            period,
         );
         let mut machine = RunStateMachine::new(plan, AutomationConfig::from(&settings), now);
         let first = machine.next_action();
@@ -167,7 +176,7 @@ mod tests {
         store.add_target("alice", "", false, now()).unwrap();
         store.add_target("Squad", "", true, now()).unwrap();
 
-        let (mut run, first) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, first) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         assert_eq!(inject_target(&first), "alice");
         let second = run.callback("alice", true, "", now());
         assert_eq!(inject_target(&second), "Squad");
@@ -198,13 +207,15 @@ mod tests {
         let (store, dir) = temp_store("second");
         store.add_target("alice", "", false, now()).unwrap();
 
-        let (mut run, first) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, first) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         let _ = inject_target(&first);
         let _ = run.callback("alice", true, "", now());
         run.finish(now()).unwrap();
 
         let later = now() + Duration::hours(1);
-        let (run2, first2) = RunSession::start(store.clone(), &[], later).unwrap();
+        let (run2, first2) =
+            RunSession::start(store.clone(), &[], later, Some(now() + Duration::hours(23)))
+                .unwrap();
         assert!(matches!(first2, AutomationAction::Complete { .. }));
         let summary = run2.finish(later).unwrap();
         assert!(!summary.recorded);
@@ -217,13 +228,52 @@ mod tests {
     fn a_run_23_hours_later_sends_again() {
         let (store, dir) = temp_store("next-day");
         store.add_target("alice", "", false, now()).unwrap();
-        let (mut run, _) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, _) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         let _ = run.callback("alice", true, "", now());
         run.finish(now()).unwrap();
 
         let next = now() + Duration::hours(23);
-        let (_run, first) = RunSession::start(store.clone(), &[], next).unwrap();
+        let (_run, first) =
+            RunSession::start(store.clone(), &[], next, Some(next + Duration::hours(23))).unwrap();
         assert_eq!(inject_target(&first), "alice");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_manual_evening_send_does_not_make_the_morning_run_skip_the_chat() {
+        // Fixed daily 03:30 schedule. "ambonzeze" was messaged at 17:09, the other chat by the
+        // 03:30 run. A manual run at 06:05 must still send to ambonzeze, because the next slot
+        // is 21 hours away and would otherwise be 34 hours after its last message.
+        let (store, dir) = temp_store("evening");
+        let mut settings = quick_settings();
+        settings.use_fixed_time = true;
+        settings.fixed_time_hour = 3;
+        settings.fixed_time_minute = 30;
+        store.save_settings(&settings).unwrap();
+        store.add_target("ambonzeze", "", false, now()).unwrap();
+        store.add_target("bella", "", false, now()).unwrap();
+
+        let slot = Utc
+            .with_ymd_and_hms(2026, 12, 4, 3, 30, 0)
+            .single()
+            .unwrap();
+        let mut friends = store.load_friends().unwrap();
+        friends[0].last_message_sent = Some(slot - Duration::minutes(10 * 60 + 21));
+        friends[1].last_message_sent = Some(slot + Duration::minutes(1));
+        store.save_friends(&friends).unwrap();
+
+        // The 03:30 run itself: ambonzeze is 10 h old, so it is sent.
+        let (_run, first) =
+            RunSession::start(store.clone(), &[], slot, Some(slot + Duration::days(1))).unwrap();
+        assert_eq!(inject_target(&first), "ambonzeze");
+
+        // Manual run at 06:05: still ambonzeze, and only ambonzeze.
+        let manual = slot + Duration::minutes(2 * 60 + 35);
+        let (mut run, first) =
+            RunSession::start(store.clone(), &[], manual, Some(slot + Duration::days(1))).unwrap();
+        assert_eq!(inject_target(&first), "ambonzeze");
+        let done = run.callback("ambonzeze", true, "", manual + Duration::seconds(5));
+        assert!(matches!(done, AutomationAction::Complete { .. }));
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -235,7 +285,7 @@ mod tests {
         friends[0].consecutive_failures = 2;
         store.save_friends(&friends).unwrap();
 
-        let (mut run, first) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, first) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         let mut action = first;
         // "Not found" gets one retry (the script already scanned the whole list), so two failed
         // callbacks end the attempt.
@@ -264,7 +314,7 @@ mod tests {
         store.add_target("alice", "", false, now()).unwrap();
         store.add_target("bob", "", false, now()).unwrap();
 
-        let (mut run, _) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, _) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         let _ = run.callback("alice", true, "", now());
         drop(run); // process killed before finish()
 
@@ -273,7 +323,9 @@ mod tests {
         assert!(friends[1].last_message_sent.is_none());
 
         let later = now() + Duration::minutes(30);
-        let (_run, first) = RunSession::start(store.clone(), &[], later).unwrap();
+        let (_run, first) =
+            RunSession::start(store.clone(), &[], later, Some(now() + Duration::hours(23)))
+                .unwrap();
         assert_eq!(inject_target(&first), "bob");
         let _ = fs::remove_dir_all(dir);
     }
@@ -284,7 +336,7 @@ mod tests {
         store.add_target("alice", "", false, now()).unwrap();
         store.add_target("bob", "", false, now()).unwrap();
 
-        let (mut run, _) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (mut run, _) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         let _ = run.callback("alice", true, "", now());
         let summary = run.finish(now()).unwrap();
         assert_eq!((summary.sent, summary.total), (1, 1));
@@ -298,7 +350,7 @@ mod tests {
         let (store, dir) = temp_store("disabled");
         let f = store.add_target("alice", "", false, now()).unwrap();
         store.set_target_enabled(&f.id, false).unwrap();
-        let (_run, first) = RunSession::start(store.clone(), &[], now()).unwrap();
+        let (_run, first) = RunSession::start(store.clone(), &[], now(), None).unwrap();
         assert!(matches!(first, AutomationAction::Complete { .. }));
         let _ = fs::remove_dir_all(dir);
     }

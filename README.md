@@ -212,7 +212,7 @@ Alarm fires (or you tap Run now)
    -> the next alarm is always armed (interval, fixed time, or a 1 hour retry after errors)
 ```
 
-"Messaged recently" means within the skip window: 20 hours for a fixed daily time, otherwise the interval minus one hour. It is measured in elapsed hours, not calendar days, so a 23 hour interval never skips a whole run by accident.
+A chat is skipped only when the message it already has lasts until the next regular run. The run asks "if I skip this chat now, will the next scheduled run still reach it inside the streak window?", using the real time of the next scheduled run and the time between regular runs (the interval, or a day for a fixed time), with 30 minutes of slack. So a manual run in the evening never makes the early-morning run skip a chat (that used to leave it almost 34 hours without a message), while an hourly retry still skips chats that the regular run just sent. It is measured in elapsed time, not calendar days.
 
 ---
 

@@ -3,6 +3,17 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.4] - 2026-12-04
+
+A critical fix for chats that were left unmessaged while the app said everything was up to date, and a popup animation that finally turns the tapped button into the popup and back.
+
+### Fixed
+- **A chat could be skipped by the scheduled run and then wait about 34 hours for its next message.** The run skipped any chat that had been messaged "recently" (20 hours with a fixed daily time, half the interval otherwise) without looking at when the next scheduled run would come. A chat that got a message in the evening, from a manual Run now or a late retry, was therefore skipped by the early-morning run and only messaged at the next slot, longer than the 24 hour streak window. In the reported case the Today screen said "1 still to message" while Run now answered "Nothing to send, everyone is up to date" and the streak flame had gone gray. The run now skips a chat only when the message it already has reaches the next regular run in time. The Android service passes the real time of that run to the Rust core, and the rule is covered by new tests, including the exact fixed 03:30 case from the report and a day-long simulation that checks no chat ever waits longer than one period plus 30 minutes.
+- **Popups turn out of the tapped button and back into it.** Like AZenith, the tapped button (or card, or row) is recorded as a picture. The popup starts exactly on it, with its size and corner radius, and its edges move to the popup's own place on a slow spring with no bounce (stiffness 400). The picture of the button fades out while the popup surface and its content fade in, and the content keeps its final layout and is only scaled and clipped, so text never re-wraps on the way. Closing plays the same motion backwards and ends exactly on the button, which is shown again only then. A popup opened without a tapped element grows from the last touch point instead.
+
+### Changed
+- The Live Log notes when each run starts when the next regular run is due, which makes the reason for a skipped chat visible in a log sent from Settings.
+
 ## [1.5.3] - 2026-12-03
 
 1.5.2 was tested on a phone and several things still felt unfinished: the chat counter looked wrong, colored buttons sat too close to each other, the popup animation was odd and the Credits block did not belong in Settings. This release works through that list, using AZenith's own source code (Apache 2.0) as the reference this time instead of screen recordings.
