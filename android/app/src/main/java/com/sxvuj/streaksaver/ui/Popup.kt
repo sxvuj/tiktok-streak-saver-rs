@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -229,18 +230,16 @@ private class CornerShape(private val radius: Float) : Shape {
     }
 }
 
-/** Corner radius of the element a popup grows from. */
-private val OriginCorner = 28.dp
-
 /**
- * How big the popup is when it starts, as a share of its final size. A wide tile gives a big start
- * (the popup is nearly the tile); a small button gives the smallest start, and the popup then grows
- * mostly out of nothing while it fades in.
+ * How big the popup is when it starts, as a share of its final size. This is the value AZenith
+ * uses (Apache 2.0, see the README credits): the popup begins as a small copy of itself on top of
+ * the tapped element and scales up around that point, instead of sliding or bouncing in.
  */
-private fun startScale(from: Rect?, to: Rect): Float {
-    if (from == null || to.width < 1f) return 0.72f
-    return (from.width / to.width).coerceIn(0.45f, 0.9f)
-}
+private const val OPEN_START_SCALE = 0.1f
+
+/** Opening takes 300 ms on the emphasized decelerate curve, closing 200 ms on the accelerate one. */
+private const val OPEN_MS = 300
+private const val CLOSE_MS = 200
 
 @Composable
 private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
@@ -256,16 +255,15 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     // A menu has no blurred page behind it, so it must not be see-through at all.
     val alpha = if (!blurSupported || entry.blur.value <= 0f) 1f else if (dark) 0.96f else 0.97f
     val surface = colors.surfaceContainerHigh.copy(alpha = alpha)
-    val veil = colors.surfaceContainerHigh
 
     LaunchedEffect(ready, entry.leaving) {
         when {
             entry.leaving && !ready -> host.remove(entry)
             entry.leaving -> {
-                progress.animateTo(0f, tween(durationMillis = 210, easing = Motion.EmphasizedAccelerate))
+                progress.animateTo(0f, tween(durationMillis = CLOSE_MS, easing = Motion.EmphasizedAccelerate))
                 host.remove(entry)
             }
-            ready -> progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+            ready -> progress.animateTo(1f, tween(durationMillis = OPEN_MS, easing = Motion.EmphasizedDecelerate))
         }
     }
 
@@ -291,7 +289,6 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
                 entry = entry,
                 modifier = bodyModifier,
                 surface = surface,
-                veil = veil,
                 border = border,
                 target = { target },
                 onBounds = {
@@ -312,9 +309,22 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
                 val bottom = insets.getBottom(this) + margin
                 val from = entry.origin
                 val anchorRight = from?.right?.toInt() ?: (constraints.maxWidth / 2 + placeable.width / 2)
-                val anchorTop = from?.top?.toInt() ?: (constraints.maxHeight / 2 - placeable.height / 2)
                 val x = (anchorRight - placeable.width).coerceIn(margin, maxOf(margin, constraints.maxWidth - placeable.width - margin))
-                val y = anchorTop.coerceIn(top, maxOf(top, constraints.maxHeight - placeable.height - bottom))
+                // The menu opens just below the button that opened it (8 dp apart, so it never
+                // covers the button), or above it when there is no room below.
+                val gap = 8.dp.roundToPx()
+                val maxY = maxOf(top, constraints.maxHeight - placeable.height - bottom)
+                val y = if (from == null) {
+                    (constraints.maxHeight / 2 - placeable.height / 2).coerceIn(top, maxY)
+                } else {
+                    val below = from.bottom.toInt() + gap
+                    val above = from.top.toInt() - gap - placeable.height
+                    when {
+                        below <= maxY -> below.coerceAtLeast(top)
+                        above >= top -> above
+                        else -> below.coerceIn(top, maxY)
+                    }
+                }
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(IntOffset(x, y)) }
             }
         } else {
@@ -332,32 +342,24 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
 }
 
 /**
- * The popup itself: surface and content as one layer. The layer is moved and scaled from the tapped
- * element to its real place, the corners round off while it grows, and the content is veiled by the
- * surface color until the popup is mostly open so text never shows up before there is room for it.
+ * The popup itself: surface and content as one layer that already sits in its final place. It is
+ * scaled up from [OPEN_START_SCALE] around the point that was tapped, with the content scaling with
+ * it, and fades in over the first part of the motion. It never slides and never overshoots, so the
+ * result is the same calm "grow out of the button" motion AZenith has.
  */
 @Composable
 private fun PopupBody(
     entry: PopupEntry,
     modifier: Modifier,
     surface: Color,
-    veil: Color,
     border: BorderStroke,
     target: () -> Rect,
     onBounds: (Rect) -> Unit,
 ) {
     val density = LocalDensity.current
-    val originCorner = with(density) { OriginCorner.toPx() }
     val endCorner = with(density) { entry.corner.toPx() }
     val lift = with(density) { 18.dp.toPx() }
     val hairline = with(density) { border.width.toPx() }
-
-    // The radius in the popup's own (unscaled) pixels: it starts as the tile's radius seen through
-    // the start scale, and ends as the popup's own.
-    fun cornerAt(t: Float, from: Rect?, to: Rect): Float {
-        val s0 = startScale(from, to)
-        return lerp(originCorner / s0, endCorner, t.coerceIn(0f, 1f))
-    }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(
@@ -368,25 +370,28 @@ private fun PopupBody(
                     val t = entry.progress.value
                     val to = target()
                     val from = entry.origin
-                    val s = lerp(startScale(from, to), 1f, t)
+                    val s = lerp(OPEN_START_SCALE, 1f, t)
                     scaleX = s
                     scaleY = s
-                    if (from != null) {
-                        translationX = (from.center.x - to.center.x) * (1f - t)
-                        translationY = (from.center.y - to.center.y) * (1f - t)
+                    // The pivot is the tapped element's center, in the popup's own 0..1 space.
+                    transformOrigin = if (from != null && to.width > 1f && to.height > 1f) {
+                        TransformOrigin(
+                            ((from.center.x - to.left) / to.width).coerceIn(-2f, 3f),
+                            ((from.center.y - to.top) / to.height).coerceIn(-2f, 3f),
+                        )
+                    } else {
+                        TransformOrigin.Center
                     }
-                    alpha = (t / 0.30f).coerceIn(0f, 1f)
+                    alpha = (t / 0.45f).coerceIn(0f, 1f)
                     shadowElevation = lift * alpha
-                    shape = CornerShape(cornerAt(t, from, to))
+                    shape = CornerShape(endCorner)
                     clip = true
                 }
                 .drawWithContent {
                     val t = entry.progress.value
                     drawRect(surface)
                     drawContent()
-                    val hidden = 1f - ((t - 0.30f) / 0.45f).coerceIn(0f, 1f)
-                    if (hidden > 0f) drawRect(veil.copy(alpha = hidden))
-                    val r = cornerAt(t, entry.origin, target()).coerceAtMost(minOf(size.width, size.height) / 2f)
+                    val r = endCorner.coerceAtMost(minOf(size.width, size.height) / 2f)
                     val half = hairline / 2f
                     drawRoundRect(
                         brush = border.brush,

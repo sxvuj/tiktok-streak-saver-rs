@@ -389,7 +389,7 @@ Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful
 - **[RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver):** the login guard and inbox viewport fixes ported upstream.
 - **[erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything):** the parity-first Android JNI profile used to structure the port.
 - **[Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex):** the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The visual design follows the Fitbit (Google Health) app; no assets from it are included.
-- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface.
+- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface, and the popup motion (scale up from the tapped element, 300 ms emphasized decelerate) follows its Apache 2.0 licensed dialog code.
 - **[Specter](https://github.com/dpejoh/specter) (by dpejoh):** inspiration for the Material 3 Expressive and frosted glass blend. Thank you both.
 - **[Akshayykadam/PixelBoard](https://github.com/Akshayykadam/PixelBoard):** the README layout this page follows.
 

@@ -3,6 +3,20 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.3] - 2026-12-03
+
+1.5.2 was tested on a phone and several things still felt unfinished: the chat counter looked wrong, colored buttons sat too close to each other, the popup animation was odd and the Credits block did not belong in Settings. This release works through that list, using AZenith's own source code (Apache 2.0) as the reference this time instead of screen recordings.
+
+### Fixed
+- **The chat counter no longer looks wrong.** The big gauge on Today said "of 25 chats" while 26 chats existed, because it only counts chats that are turned on (the Friends tab already said "25 of 26 turned on"). The gauge now says "of 25 turned on", and when some chats are off a line under it says how many chats there are in total and how many are turned off. The three-strikes rule turns a chat off after three failed runs in a row, so check the Friends tab for the one that is off.
+- **Colored buttons no longer touch each other.** On Friends the Turn all on and Turn all off chips and the three dots button sat right against the search field (2 dp). There is now 12 dp between the tabs, the search field, the chips and the list. The three Today tiles are always the same height (Success today used to be taller), and the avatar on the Settings account card has a solid circle again instead of a letter floating on the teal card.
+- **Menus open next to their button, not on top of it.** The Friends menu used to cover the bottom of the search field. It now opens 8 dp below the three dots, or above them when there is no room below.
+- **Popup animation follows AZenith.** A popup is now a card that already sits in its final place and scales up from 10 percent around the exact point that was tapped (300 ms, emphasized decelerate), fading in over the first part, and scales back into that point when it closes (200 ms, emphasized accelerate). The previous version slid the card from the tapped element, overshot on a spring and hid the text behind a veil, which is what looked odd.
+- **Late runs are easier to spot and fix.** When exact alarms are off, Android may start a scheduled run many minutes late. Today now says so in red with an Allow exact alarms button that opens the right Android screen, and every scheduled run writes how late its alarm was and whether exact alarms were allowed to the Live Log, so a log sent from Settings shows the cause. The send engine itself (Rust core, TikTok script, service and scheduler) is unchanged since 1.3.2.
+
+### Removed
+- The Credits block in Settings. The credits stay in the README on GitHub.
+
 ## [1.5.2] - 2026-12-02
 
 1.5.1 still did not blur anything: page text was sharp behind the bottom bar and showed through the popups, popups grew a surface under text that already had its final size, and some icon buttons were plain gray. This release rebuilds the glass and the popup animation and colors every icon button.

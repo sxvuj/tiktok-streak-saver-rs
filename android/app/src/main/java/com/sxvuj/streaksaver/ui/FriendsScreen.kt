@@ -101,7 +101,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .entrance(1, entrance),
             )
 
@@ -133,10 +133,12 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 singleLine = true,
             )
 
+            // 12 dp under the search field: the colored chips and the three dots button used to sit
+            // right against its outline.
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
                     .entrance(3, entrance),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -189,7 +191,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 LazyColumn(
                     Modifier.weight(1f),
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 72.dp + LocalContentBottomPadding.current),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 72.dp + LocalContentBottomPadding.current),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (shown.isEmpty()) {

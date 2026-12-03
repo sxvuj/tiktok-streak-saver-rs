@@ -725,9 +725,18 @@ class ScallopShape(private val lobes: Int = 12, private val depth: Float = 0.07f
 
 /** Round avatar for a friend, scalloped teal badge for a group, with the first letter of the name. */
 @Composable
-fun Avatar(name: String, isGroup: Boolean, modifier: Modifier = Modifier, diameter: Dp = 48.dp) {
-    val container = if (isGroup) Fit.colors.tealContainer else MaterialTheme.colorScheme.primaryContainer
-    val onContainer = if (isGroup) Fit.colors.onTealContainer else MaterialTheme.colorScheme.onPrimaryContainer
+fun Avatar(
+    name: String,
+    isGroup: Boolean,
+    modifier: Modifier = Modifier,
+    diameter: Dp = 48.dp,
+    containerOverride: Color? = null,
+    contentOverride: Color? = null,
+) {
+    val container = containerOverride
+        ?: if (isGroup) Fit.colors.tealContainer else MaterialTheme.colorScheme.primaryContainer
+    val onContainer = contentOverride
+        ?: if (isGroup) Fit.colors.onTealContainer else MaterialTheme.colorScheme.onPrimaryContainer
     val shape: Shape = if (isGroup) ScallopShape() else CircleShape
     Box(
         modifier

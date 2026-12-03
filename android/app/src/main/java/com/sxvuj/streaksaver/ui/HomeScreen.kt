@@ -2,13 +2,19 @@
 
 package com.sxvuj.streaksaver.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sxvuj.streaksaver.ui.theme.Fit
@@ -122,7 +129,9 @@ fun HomeScreen(
                                 label = "targets",
                             ) { total ->
                                 Text(
-                                    "of $total chats",
+                                    // Only chats that are turned on are counted here, so say so: a list
+                                    // of 26 chats with one turned off reads "of 25 turned on".
+                                    "of $total turned on",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -145,6 +154,18 @@ fun HomeScreen(
                         summary,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                // The gauge counts turned-on chats only. When some are off, say how many chats there
+                // really are, so the number never looks like it lost one.
+                if (dash.totalTargets > dash.enabledTargets) {
+                    Text(
+                        "${dash.totalTargets} chats in total, ${dash.totalTargets - dash.enabledTargets} turned off. See the Friends tab.",
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -203,17 +224,22 @@ fun HomeScreen(
                 }
             }
 
-            Row(Modifier.entrance(2, entrance), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // IntrinsicSize.Max + fillMaxHeight: the three tiles are always the same height, even
+            // when "Success today" wraps to two lines.
+            Row(
+                Modifier.height(IntrinsicSize.Max).entrance(2, entrance),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 StatTile(
-                    dash.friendsTotal.toString(), "Friends", Modifier.weight(1f),
+                    dash.friendsTotal.toString(), "Friends", Modifier.weight(1f).fillMaxHeight(),
                     container = colors.primaryContainer, content = colors.onPrimaryContainer,
                 )
                 StatTile(
-                    dash.groupsTotal.toString(), "Groups", Modifier.weight(1f),
+                    dash.groupsTotal.toString(), "Groups", Modifier.weight(1f).fillMaxHeight(),
                     container = Fit.colors.tealContainer, content = Fit.colors.onTealContainer,
                 )
                 StatTile(
-                    dash.successRateTodayPct?.let { "${it.toInt()}%" } ?: "-", "Success today", Modifier.weight(1f),
+                    dash.successRateTodayPct?.let { "${it.toInt()}%" } ?: "-", "Success today", Modifier.weight(1f).fillMaxHeight(),
                     container = Fit.colors.amberContainer, content = Fit.colors.onAmberContainer,
                 )
             }
@@ -247,11 +273,32 @@ fun HomeScreen(
                     )
                 }
                 if (settings.scheduled && !ui.exactAlarmsAllowed) {
-                    Text(
-                        "Exact alarms are off, so runs can be late. Allow them in the Settings tab.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.error,
-                    )
+                    // The most common reason a scheduled run starts late: without this permission
+                    // Android may hold the alarm back for many minutes. One tap opens the right screen.
+                    val context = LocalContext.current
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Exact alarms are off, so Android can start runs many minutes late.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.error,
+                        )
+                        PillTonalButton(
+                            "Allow exact alarms",
+                            onClick = {
+                                val uri = Uri.parse("package:${context.packageName}")
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri)
+                                } else {
+                                    Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+                                }
+                                try {
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    // No such screen on this phone: the Settings tab still has the row.
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
