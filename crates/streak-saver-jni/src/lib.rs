@@ -10,7 +10,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
@@ -902,14 +902,18 @@ pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_updateSessionJso
 // A run in progress
 // ---------------------------------------------------------------------------------------------
 
-/// `RustCore.runStartJson(storageDir: String, targetedIdsCsv: String): String`
+/// `RustCore.runStartJson(storageDir: String, targetedIdsCsv: String, nextRegularRunMs: Long): String`
 /// Starts a run and returns the first `AutomationAction` (`inject_script` or `complete`).
+///
+/// `nextRegularRunMs` is when the next scheduled (not retry) run is due, in epoch milliseconds,
+/// or 0 when unknown. The run plan needs it to tell which chats may safely be skipped.
 #[no_mangle]
 pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_runStartJson(
     mut env: JNIEnv<'_>,
     _class: JClass<'_>,
     storage_dir: JString<'_>,
     targeted_ids_csv: JString<'_>,
+    next_regular_run_ms: jlong,
 ) -> jstring {
     let res = (|| {
         let storage = open_storage(&mut env, storage_dir)?;
@@ -920,7 +924,13 @@ pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_runStartJson(
             .filter(|s| !s.is_empty())
             .map(ToString::to_string)
             .collect();
-        let (session, first) = RunSession::start(storage, &ids, Utc::now()).map_err(core_err)?;
+        let next_regular_run = if next_regular_run_ms > 0 {
+            Utc.timestamp_millis_opt(next_regular_run_ms).single()
+        } else {
+            None
+        };
+        let (session, first) =
+            RunSession::start(storage, &ids, Utc::now(), next_regular_run).map_err(core_err)?;
         *lock_run() = Some(session);
         Ok(first)
     })();

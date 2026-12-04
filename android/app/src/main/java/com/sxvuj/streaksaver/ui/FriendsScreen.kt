@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Card
@@ -102,7 +101,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .entrance(1, entrance),
             )
 
@@ -121,19 +120,25 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                         enter = scaleIn(Motion.fastSpatial()) + fadeIn(),
                         exit = scaleOut(Motion.fastEffects()) + fadeOut(),
                     ) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                        }
+                        ToneIconButton(
+                            Icons.Filled.Clear,
+                            "Clear search",
+                            onClick = { query = "" },
+                            tone = Tone.Secondary,
+                            size = 40.dp,
+                        )
                     }
                 },
                 shape = CircleShape,
                 singleLine = true,
             )
 
+            // 12 dp under the search field: the colored chips and the three dots button used to sit
+            // right against its outline.
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
                     .entrance(3, entrance),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -141,9 +146,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(8.dp))
                 ActionChip("Turn all off", tone = Tone.Tertiary, onClick = { model.setAllEnabled(isGroup, false) })
                 Box(Modifier.weight(1f))
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.popupSource()) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "More")
-                }
+                ToneIconButton(Icons.Filled.MoreVert, "More", onClick = { menuOpen = true }, tone = Tone.Primary)
                 if (menuOpen) {
                     // The menu grows out of the three dots button and closes back into it.
                     PopupMenu(onDismissRequest = { menuOpen = false }) {
@@ -188,7 +191,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 LazyColumn(
                     Modifier.weight(1f),
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 72.dp + LocalContentBottomPadding.current),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 72.dp + LocalContentBottomPadding.current),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (shown.isEmpty()) {
@@ -324,8 +327,7 @@ private fun ChatRow(
             .popupSource()
             .pressScale(source, 0.97f),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = glassFill(MaterialTheme.colorScheme.surfaceContainerLow)),
-        border = glassBorder(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -349,7 +351,13 @@ private fun ChatRow(
                 )
                 if (chat.consecutiveFailures > 0) {
                     Text(
-                        "Failed ${chat.consecutiveFailures} times in a row",
+                        // Three failed runs in a row turn a chat off by itself; say so, because this is
+                        // why the Today gauge can count one chat fewer than the list has.
+                        if (!chat.enabled && chat.consecutiveFailures >= 3) {
+                            "Turned off after ${chat.consecutiveFailures} failed runs in a row. Switch it on to try again."
+                        } else {
+                            "Failed ${chat.consecutiveFailures} times in a row"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error,
                     )

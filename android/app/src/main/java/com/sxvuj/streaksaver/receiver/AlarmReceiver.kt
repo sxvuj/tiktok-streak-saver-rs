@@ -19,6 +19,17 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_STREAK_ALARM) return
         DebugLog.i(TAG, "Alarm fired, starting a scheduled run")
+        // Say how late the alarm was and whether Android may delay it, so a log sent with a bug
+        // report shows at once if "the run came late" is Android's doing (no exact alarms) or ours.
+        try {
+            val app = context.applicationContext
+            val slot = StreakRepo(app).settings().nextRunMs ?: 0L
+            val lateSeconds = if (slot > 0L) (System.currentTimeMillis() - slot) / 1000L else 0L
+            val exact = if (Scheduler.canScheduleExact(app)) "allowed" else "NOT allowed"
+            DebugLog.i(TAG, "Alarm was due at ${if (slot > 0L) slot else "unknown"}, fired ${lateSeconds}s after that (exact alarms $exact)")
+        } catch (e: Exception) {
+            DebugLog.w(TAG, "Could not work out how late the alarm was: ${e.message}")
+        }
         try {
             StreakService.start(context.applicationContext)
         } catch (e: Exception) {

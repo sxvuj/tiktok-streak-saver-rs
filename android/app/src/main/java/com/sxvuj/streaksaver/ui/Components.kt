@@ -120,8 +120,8 @@ fun ScreenHeader(
 }
 
 /**
- * A large rounded card with an optional bold title. It is frosted glass: the container color is
- * translucent, so the soft aurora behind the screen shows through, with a light edge on top.
+ * A large rounded card with an optional bold title. A plain, solid Material 3 container: cards are
+ * not glass. Only the bottom bar and the popups are frosted (see Glass.kt).
  */
 @Composable
 fun SectionCard(
@@ -134,8 +134,7 @@ fun SectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = glassFill(containerColor), contentColor = contentColor),
-        border = glassBorder(),
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
     ) {
         Column(
             Modifier
@@ -289,6 +288,49 @@ fun ActionChip(
             fontWeight = FontWeight.ExtraBold,
             color = if (enabled) content else content.copy(alpha = 0.5f),
             maxLines = 1,
+        )
+    }
+}
+
+/**
+ * A round icon button that always has a color: a tinted container with the icon in the matching
+ * content color, never a bare gray icon. Pick the [tone] so neighbouring buttons differ (Edit is
+ * blue, Delete is red, More is blue, Clear is gray-blue). Popups it opens grow out of it.
+ */
+@Composable
+fun ToneIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: Tone = Tone.Primary,
+    enabled: Boolean = true,
+    size: Dp = 44.dp,
+) {
+    val source = remember { MutableInteractionSource() }
+    val container = toneContainer(tone)
+    val content = toneContent(tone)
+    Box(
+        modifier
+            .popupSource()
+            .pressScale(source, 0.88f)
+            .size(size)
+            .clip(CircleShape)
+            .background(if (enabled) container else container.copy(alpha = 0.4f))
+            .clickable(
+                enabled = enabled,
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) content else content.copy(alpha = 0.5f),
+            modifier = Modifier.size(size * 0.5f),
         )
     }
 }
@@ -683,9 +725,18 @@ class ScallopShape(private val lobes: Int = 12, private val depth: Float = 0.07f
 
 /** Round avatar for a friend, scalloped teal badge for a group, with the first letter of the name. */
 @Composable
-fun Avatar(name: String, isGroup: Boolean, modifier: Modifier = Modifier, diameter: Dp = 48.dp) {
-    val container = if (isGroup) Fit.colors.tealContainer else MaterialTheme.colorScheme.primaryContainer
-    val onContainer = if (isGroup) Fit.colors.onTealContainer else MaterialTheme.colorScheme.onPrimaryContainer
+fun Avatar(
+    name: String,
+    isGroup: Boolean,
+    modifier: Modifier = Modifier,
+    diameter: Dp = 48.dp,
+    containerOverride: Color? = null,
+    contentOverride: Color? = null,
+) {
+    val container = containerOverride
+        ?: if (isGroup) Fit.colors.tealContainer else MaterialTheme.colorScheme.primaryContainer
+    val onContainer = contentOverride
+        ?: if (isGroup) Fit.colors.onTealContainer else MaterialTheme.colorScheme.onPrimaryContainer
     val shape: Shape = if (isGroup) ScallopShape() else CircleShape
     Box(
         modifier

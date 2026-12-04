@@ -184,7 +184,7 @@ fun LiveLogPopup(model: AppModel, onOpenUrl: (String) -> Unit, onDismiss: () -> 
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             if (shown.isEmpty()) {
                 Text(

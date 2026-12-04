@@ -196,9 +196,8 @@ private fun RunCard(
             .pressScale(source, 0.98f),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = glassFill(if (problem) colors.surfaceContainerHigh else colors.surfaceContainerLow),
+            containerColor = if (problem) colors.surfaceContainerHigh else colors.surfaceContainerLow,
         ),
-        border = glassBorder(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +227,7 @@ private fun RunCard(
                         modifier = Modifier
                             .padding(start = 4.dp)
                             .graphicsLayer { rotationZ = chevron },
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.primary,
                     )
                 }
             }

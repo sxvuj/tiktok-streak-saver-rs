@@ -12,6 +12,12 @@ pub const DEFAULT_INTERVAL_HOURS: u8 = 23;
 /// Maximum number of run history entries persisted on device.
 pub const MAX_RUN_HISTORY: usize = 50;
 
+/// How long before a regular run a message still counts as the message for that run, in minutes.
+///
+/// A run that finds a chat already messaged within this slack of the *next* regular run's
+/// reach skips it; anything older is sent again. See [`FriendConfig::is_covered_for_next_run`].
+pub const RUN_COVER_SLACK_MINUTES: i64 = 30;
+
 /// Consecutive "User not found in chat list" failures before auto-disabling a friend.
 pub const AUTO_DISABLE_FAILURE_THRESHOLD: u32 = 3;
 
@@ -120,18 +126,32 @@ impl FriendConfig {
             .unwrap_or(false)
     }
 
-    /// Returns whether a message was sent to this friend within the last `hours` hours.
+    /// Returns whether the message this chat already has is enough to carry it to the next
+    /// regular run, so a run happening now can skip it.
     ///
-    /// A timestamp in the future (clock change) counts as "not recent" so a wrong clock can
+    /// A chat is covered when its last message is no older than one period (plus `slack_minutes`)
+    /// before `next_regular_run`. Equivalently: skipping now is only safe if the next regular run
+    /// would still reach the chat inside the streak window. A plain "sent N hours ago" rule cannot
+    /// know that and lets a chat that was messaged by hand in the evening be skipped by the
+    /// early-morning run, which then leaves it almost 34 hours without a message.
+    ///
+    /// A timestamp in the future (clock change) never counts as covered, so a wrong clock can
     /// never block sending forever.
-    pub fn was_sent_within(&self, now: DateTime<Utc>, hours: i64) -> bool {
-        self.was_sent_within_minutes(now, hours.saturating_mul(60))
-    }
-
-    /// Like [`Self::was_sent_within`], with the window in minutes.
-    pub fn was_sent_within_minutes(&self, now: DateTime<Utc>, minutes: i64) -> bool {
+    pub fn is_covered_for_next_run(
+        &self,
+        now: DateTime<Utc>,
+        next_regular_run: DateTime<Utc>,
+        period_minutes: i64,
+        slack_minutes: i64,
+    ) -> bool {
         self.last_message_sent
-            .map(|ts| ts <= now && now - ts < Duration::minutes(minutes))
+            .map(|sent| {
+                sent <= now
+                    && sent
+                        >= next_regular_run
+                            - Duration::minutes(period_minutes)
+                            - Duration::minutes(slack_minutes)
+            })
             .unwrap_or(false)
     }
 }
@@ -302,29 +322,15 @@ impl AppSettings {
         }
     }
 
-    /// Window in hours during which a chat that already got a message is skipped.
+    /// Time between two regular runs, in minutes: the interval, or a day for a fixed daily time.
     ///
-    /// Kept for callers that think in hours; the run itself uses [`Self::skip_window_minutes`].
-    pub fn skip_window_hours(&self) -> i64 {
-        self.skip_window_minutes() / 60
-    }
-
-    /// Window in minutes during which a chat that already got a message is skipped.
-    ///
-    /// The upstream rule "skip anyone messaged today" breaks with the default 23 hour interval:
-    /// a run shortly after midnight is followed by a run before the next midnight, which would
-    /// skip everyone and let the streak lapse.
-    ///
-    /// Interval runs follow a fixed rhythm (slot, slot + interval, ...). A chat that only got its
-    /// message on an hourly retry, an hour or three after the slot, must still be messaged at the
-    /// next slot, so the window is half the interval: wide enough to stop the hourly retries from
-    /// sending twice, narrow enough that the next regular run never skips anyone. (It used to be
-    /// the interval minus one hour, which skipped such chats until the slot after, 45 hours later.)
-    pub fn skip_window_minutes(&self) -> i64 {
+    /// The run plan uses this together with the time of the next regular run to decide which
+    /// chats may be skipped; see [`FriendConfig::is_covered_for_next_run`].
+    pub fn run_period_minutes(&self) -> i64 {
         if self.use_fixed_time {
-            20 * 60
+            24 * 60
         } else {
-            (i64::from(self.interval_hours) * 60 / 2).max(30)
+            i64::from(self.interval_hours.clamp(1, 23)) * 60
         }
     }
 }

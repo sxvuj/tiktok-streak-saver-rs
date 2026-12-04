@@ -42,7 +42,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -70,8 +69,6 @@ import kotlinx.coroutines.delay
 
 private const val REPO_URL = "https://github.com/sxvuj/tiktok-streak-saver-rs"
 private const val ORIGINAL_URL = "https://github.com/Jon2G/TiktokStreakSaver"
-private const val AZENITH_URL = "https://github.com/Liliya2727/AZenith"
-private const val SPECTER_URL = "https://github.com/dpejoh/specter"
 
 private val CHAT_ORDER_VALUES = listOf("mixed", "friends_first", "groups_first")
 
@@ -343,20 +340,6 @@ fun SettingsScreen(
                 ActionChip("Source code", tone = Tone.Primary, onClick = { onOpenUrl(REPO_URL) })
                 ActionChip("Original app", tone = Tone.Secondary, onClick = { onOpenUrl(ORIGINAL_URL) })
             }
-            HorizontalDivider(color = colors.outlineVariant)
-            Text("Credits", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "The frosted glass, floating bottom bar and popup animations are inspired by AZenith (by Zexshia) and Specter (by dpejoh). Thank you both.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ActionChip("AZenith", tone = Tone.Tertiary, onClick = { onOpenUrl(AZENITH_URL) })
-                ActionChip("Specter", tone = Tone.Success, onClick = { onOpenUrl(SPECTER_URL) })
-            }
         }
     }
 
@@ -370,6 +353,7 @@ fun SettingsScreen(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Shown on this screen only") },
+                    modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     singleLine = true,
                 )
@@ -470,7 +454,7 @@ private fun AppearanceCard(
             Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
-                .background(colors.surfaceContainerHigh.copy(alpha = 0.7f))
+                .background(colors.surfaceContainerHigh)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -534,7 +518,14 @@ private fun SessionCard(
         contentColor = if (session.valid) Fit.colors.onTealContainer else colors.onSurface,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(session.displayName.ifBlank { "T" }, isGroup = session.valid)
+            // The card itself is teal when logged in, so the avatar needs a solid, darker fill or the
+            // letter floats on the card with no circle behind it.
+            Avatar(
+                session.displayName.ifBlank { "T" },
+                isGroup = session.valid,
+                containerOverride = if (session.valid) Fit.colors.teal else null,
+                contentOverride = if (session.valid) Fit.colors.onTeal else null,
+            )
             Column(Modifier.weight(1f)) {
                 Text(
                     session.displayName.ifBlank { "TikTok account" },
@@ -550,7 +541,7 @@ private fun SessionCard(
                     color = if (session.valid) Fit.colors.onTealContainer else colors.error,
                 )
             }
-            IconButton(onClick = onEditName, modifier = Modifier.popupSource()) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
+            ToneIconButton(Icons.Filled.Edit, "Edit name", onClick = onEditName, tone = Tone.Tertiary)
         }
         // Filled, colored pills: the old outlined ones had no fill and nearly vanished on the teal card.
         // FlowRow puts the second button on its own line when both do not fit.

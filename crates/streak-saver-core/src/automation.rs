@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use crate::messages::MessageDeck;
 use crate::models::{
     AppSettings, ChatPriority, FriendConfig, FriendMessageResult, StreakRunResult,
-    AUTO_DISABLE_FAILURE_THRESHOLD,
+    AUTO_DISABLE_FAILURE_THRESHOLD, RUN_COVER_SLACK_MINUTES,
 };
 
 /// Verbatim v2.2.0 TikTok WebView automation script bundled at compile time.
@@ -173,35 +173,28 @@ pub fn build_run_plan(
     })
 }
 
-/// Like [`build_run_plan`], but a chat is skipped when it received a message within the last
-/// `skip_window_hours` hours instead of "on the same UTC calendar day".
-pub fn build_run_plan_windowed(
+/// Like [`build_run_plan`], but a chat is skipped only when the message it already has is enough
+/// to carry it to the next regular run (see [`FriendConfig::is_covered_for_next_run`]).
+///
+/// `next_regular_run` is when the next scheduled run (not an hourly retry) is due and
+/// `period_minutes` is the time between regular runs. Skipping a chat is only safe when the next
+/// regular run still reaches it before the streak lapses, so the decision depends on the schedule
+/// and not only on how long ago the last message was.
+pub fn build_run_plan_for_schedule(
     friends: &[FriendConfig],
     targeted_ids: Option<&[String]>,
     priority: ChatPriority,
     now: DateTime<Utc>,
-    skip_window_hours: i64,
-) -> RunPlan {
-    build_run_plan_windowed_minutes(
-        friends,
-        targeted_ids,
-        priority,
-        now,
-        skip_window_hours.saturating_mul(60),
-    )
-}
-
-/// Like [`build_run_plan_windowed`], with the window in minutes. This is what the Android service
-/// uses; see `AppSettings::skip_window_minutes` for why.
-pub fn build_run_plan_windowed_minutes(
-    friends: &[FriendConfig],
-    targeted_ids: Option<&[String]>,
-    priority: ChatPriority,
-    now: DateTime<Utc>,
-    skip_window_minutes: i64,
+    next_regular_run: DateTime<Utc>,
+    period_minutes: i64,
 ) -> RunPlan {
     build_run_plan_with(friends, targeted_ids, priority, |f| {
-        f.was_sent_within_minutes(now, skip_window_minutes)
+        f.is_covered_for_next_run(
+            now,
+            next_regular_run,
+            period_minutes,
+            RUN_COVER_SLACK_MINUTES,
+        )
     })
 }
 
@@ -575,85 +568,171 @@ mod tests {
         assert_eq!(ids_g, vec!["g1", "g2", "f1", "f2"]);
     }
 
-    #[test]
-    fn windowed_plan_skips_recent_sends_but_not_old_ones() {
-        let now = ts(10);
-        let mut recent = FriendConfig::new_friend("f1", "recent", "Recent");
-        recent.last_message_sent = Some(now - chrono::Duration::hours(2));
-        let mut old = FriendConfig::new_friend("f2", "old", "Old");
-        old.last_message_sent = Some(now - chrono::Duration::hours(23));
-        let never = FriendConfig::new_friend("f3", "never", "Never");
-        let friends = vec![recent, old, never];
+    fn plan_at(
+        friend: &FriendConfig,
+        now: DateTime<Utc>,
+        next_regular: DateTime<Utc>,
+        period_minutes: i64,
+    ) -> RunPlan {
+        build_run_plan_for_schedule(
+            std::slice::from_ref(friend),
+            None,
+            ChatPriority::Mixed,
+            now,
+            next_regular,
+            period_minutes,
+        )
+    }
 
-        let plan = build_run_plan_windowed(&friends, None, ChatPriority::Mixed, now, 22);
-        let ids: Vec<&str> = plan.targets.iter().map(|f| f.id.as_str()).collect();
-        assert_eq!(ids, vec!["f2", "f3"]);
+    fn sent_at(t: DateTime<Utc>) -> FriendConfig {
+        let mut f = FriendConfig::new_friend("f1", "alice", "Alice");
+        f.last_message_sent = Some(t);
+        f
+    }
+
+    const DAY: i64 = 24 * 60;
+    const H23: i64 = 23 * 60;
+
+    #[test]
+    fn a_chat_with_no_message_yet_is_always_planned() {
+        let f = FriendConfig::new_friend("f1", "alice", "Alice");
+        let now = ts(10);
+        assert_eq!(
+            plan_at(&f, now, now + chrono::Duration::hours(23), H23)
+                .targets
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn the_regular_run_never_skips_a_chat_that_was_sent_hours_earlier() {
+        // The ambonzeze case: a fixed 03:30 run, the chat was messaged by hand at 17:09 the day
+        // before. 10 hours is "recent", but the next regular run is 24 hours away, so skipping now
+        // would leave the chat 34 hours without a message.
+        let slot = ts(3);
+        let sent = slot - chrono::Duration::hours(10);
+        let plan = plan_at(&sent_at(sent), slot, slot + chrono::Duration::days(1), DAY);
+        assert_eq!(plan.targets.len(), 1);
+        assert_eq!(plan.skipped_already_sent, 0);
+    }
+
+    #[test]
+    fn a_manual_run_sends_to_a_chat_that_would_otherwise_miss_the_next_slot() {
+        // Fixed 03:30 schedule, manual "Run now" at 06:05 the next morning. The chat was last
+        // sent at 17:09 the day before, so the next slot (21 h away) would be 34 h after it.
+        let slot_next = ts(3) + chrono::Duration::days(1);
+        let manual = ts(3) + chrono::Duration::minutes(2 * 60 + 35);
+        let sent = ts(3) - chrono::Duration::minutes(10 * 60 + 21);
+        let plan = plan_at(&sent_at(sent), manual, slot_next, DAY);
+        assert_eq!(plan.targets.len(), 1);
+    }
+
+    #[test]
+    fn a_manual_run_after_the_slot_skips_chats_the_slot_already_sent() {
+        let slot = ts(3);
+        let slot_next = slot + chrono::Duration::days(1);
+        let manual = slot + chrono::Duration::hours(3);
+        let sent = slot + chrono::Duration::minutes(7);
+        let plan = plan_at(&sent_at(sent), manual, slot_next, DAY);
+        assert!(plan.targets.is_empty());
         assert_eq!(plan.skipped_already_sent, 1);
     }
 
     #[test]
-    fn windowed_plan_does_not_skip_everyone_after_a_midnight_run() {
-        // Sent at 00:30 UTC, next run 23 hours later on the same calendar day.
-        let sent = Utc
-            .with_ymd_and_hms(2026, 11, 21, 0, 30, 0)
-            .single()
-            .unwrap_or_else(Utc::now);
-        let now = sent + chrono::Duration::hours(23);
-        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
-        friend.last_message_sent = Some(sent);
-        let friends = vec![friend];
-
-        // The day-based rule skips this friend, which is the bug the window avoids.
-        let by_day = build_run_plan(&friends, None, ChatPriority::Mixed, now);
-        assert!(by_day.targets.is_empty());
-        let by_window = build_run_plan_windowed(&friends, None, ChatPriority::Mixed, now, 22);
-        assert_eq!(by_window.targets.len(), 1);
+    fn hourly_retries_skip_chats_the_slot_run_sent_in_interval_mode() {
+        // 23 h rhythm: slot at 06:00, the chat went out at 06:12, a retry runs at 07:20.
+        let slot = ts(6);
+        let next_regular = slot + chrono::Duration::hours(23);
+        let retry = slot + chrono::Duration::minutes(80);
+        let sent = slot + chrono::Duration::minutes(12);
+        assert!(plan_at(&sent_at(sent), retry, next_regular, H23)
+            .targets
+            .is_empty());
     }
 
     #[test]
-    fn a_chat_sent_on_a_late_retry_is_not_skipped_at_the_next_slot() {
-        // Daily 23 h rhythm: slot at 06:00, the chat only got through on the 3rd hourly retry.
-        let settings = AppSettings::default();
+    fn a_chat_sent_on_a_late_retry_is_planned_at_the_next_slot() {
+        // The chat only got through on the 3rd hourly retry, 3 h 25 min after the slot.
         let slot = ts(6);
-        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
-        friend.last_message_sent = Some(slot + chrono::Duration::minutes(3 * 60 + 25));
-        let friends = vec![friend];
+        let sent = slot + chrono::Duration::minutes(3 * 60 + 25);
         let next_slot = slot + chrono::Duration::hours(23);
-        let plan = build_run_plan_windowed_minutes(
-            &friends,
-            None,
-            ChatPriority::Mixed,
+        let plan = plan_at(
+            &sent_at(sent),
             next_slot,
-            settings.skip_window_minutes(),
+            next_slot + chrono::Duration::hours(23),
+            H23,
         );
         assert_eq!(plan.targets.len(), 1);
-        // ...but an hourly retry right after a send still skips it.
-        let retry = slot + chrono::Duration::hours(4) + chrono::Duration::minutes(30);
-        let plan = build_run_plan_windowed_minutes(
-            &friends,
-            None,
-            ChatPriority::Mixed,
-            retry,
-            settings.skip_window_minutes(),
+    }
+
+    #[test]
+    fn a_manual_run_just_before_the_slot_does_not_make_the_slot_skip() {
+        // Slot at 06:00, manual run at 05:00 sends to a chat that is due. The slot run must not
+        // treat that send as covering the following day.
+        let slot = ts(6);
+        let manual = slot - chrono::Duration::hours(1);
+        let sent = manual + chrono::Duration::minutes(1);
+        let at_slot = plan_at(
+            &sent_at(sent),
+            slot,
+            slot + chrono::Duration::hours(23),
+            H23,
         );
-        assert!(plan.targets.is_empty());
+        assert_eq!(at_slot.targets.len(), 1);
+    }
+
+    #[test]
+    fn nobody_is_ever_left_longer_than_the_period_plus_slack() {
+        // Simulate a day of mixed manual runs against a 23 h interval schedule and check the
+        // longest gap any chat goes without a message.
+        let period = chrono::Duration::hours(23);
+        let first_slot = ts(6);
+        for manual_offset_min in (0..(23 * 60)).step_by(7) {
+            let mut last = first_slot - chrono::Duration::hours(1);
+            let mut longest = chrono::Duration::zero();
+            let manual = first_slot + chrono::Duration::minutes(manual_offset_min);
+            let mut runs: Vec<(DateTime<Utc>, DateTime<Utc>)> = vec![];
+            for k in 0..6 {
+                let slot = first_slot + period * k;
+                runs.push((slot, slot + period));
+                if k == 1 {
+                    // a manual run somewhere between slot 1 and slot 2
+                    runs.push((manual + period, slot + period));
+                }
+            }
+            runs.sort();
+            for (now, next_regular) in runs {
+                let f = sent_at(last);
+                if !plan_at(&f, now, next_regular, H23).targets.is_empty() {
+                    longest = longest.max(now - last);
+                    last = now;
+                }
+            }
+            assert!(
+                longest <= period + chrono::Duration::minutes(RUN_COVER_SLACK_MINUTES),
+                "gap of {longest} with a manual run at +{manual_offset_min} min"
+            );
+        }
+    }
+
+    #[test]
+    fn a_timestamp_in_the_future_never_blocks_sending() {
+        let now = ts(10);
+        let f = sent_at(now + chrono::Duration::hours(5));
+        assert_eq!(
+            plan_at(&f, now, now + chrono::Duration::hours(23), H23)
+                .targets
+                .len(),
+            1
+        );
     }
 
     #[test]
     fn hourly_interval_does_not_skip_every_other_run() {
-        let settings = AppSettings {
-            interval_hours: 1,
-            ..AppSettings::default()
-        };
-        let mut friend = FriendConfig::new_friend("f1", "alice", "Alice");
-        friend.last_message_sent = Some(ts(6) + chrono::Duration::minutes(2));
-        let plan = build_run_plan_windowed_minutes(
-            &[friend],
-            None,
-            ChatPriority::Mixed,
-            ts(7),
-            settings.skip_window_minutes(),
-        );
+        let f = sent_at(ts(6) + chrono::Duration::minutes(2));
+        // 1 h rhythm: at 07:00 the next regular run is 08:00.
+        let plan = plan_at(&f, ts(7), ts(8), 60);
         assert_eq!(plan.targets.len(), 1);
     }
 

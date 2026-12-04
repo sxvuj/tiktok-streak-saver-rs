@@ -3,7 +3,8 @@
 #
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
-# every screen in light and dark theme, plus the Colors screen and the live log popup.
+# every screen in light and dark theme, plus the Colors screen, the live log popup and the frosted
+# glass shots (bar over text, popup opening and open, Friends menu).
 #
 # Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
 # Output: screenshots/*.png (override with SHOTS_OUT)
@@ -123,7 +124,7 @@ PY
   if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
   # shellcheck disable=SC2086
   adb shell input tap $xy
-  sleep 1.5
+  sleep "${TAP_SETTLE:-1.5}"
 }
 
 # Scrolls down until $1 is on screen (up to 8 swipes).
@@ -146,8 +147,29 @@ capture_tabs() { # suffix
   tab 3 "Settings"; shot "settings$1"
 }
 
+# The frosted glass: the bottom bar over page text, a popup that is open, one caught while it is
+# still growing out of its button, and the Friends menu.
+capture_glass() { # suffix
+  launch
+  tab 3 "Settings"
+  adb shell input swipe 540 1700 540 1250 400
+  shot "settings-scrolled$1"
+  adb shell input swipe 540 1250 540 1900 400
+  sleep 1
+  # Caught about a third of a second into the opening animation (the screenshot itself takes time).
+  TAP_SETTLE=0.12 tap "Edit name" && adb exec-out screencap -p > "$OUT/popup-opening$1.png"
+  shot "popup-name$1"
+  adb shell input keyevent 4
+  sleep 1
+  tab 1 "Friends"
+  tap "More" && shot "menu$1"
+  adb shell input keyevent 4
+  sleep 1
+}
+
 adb shell cmd uimode night no
 capture_tabs ""
+capture_glass ""
 
 # The message editor, on its random list page.
 launch
@@ -176,6 +198,7 @@ sleep 1
 adb shell cmd uimode night yes
 sleep 2
 capture_tabs "-dark"
+capture_glass "-dark"
 adb shell cmd uimode night no
 
 demo exit

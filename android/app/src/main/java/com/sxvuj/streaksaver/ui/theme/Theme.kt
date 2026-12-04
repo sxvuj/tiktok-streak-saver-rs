@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -321,12 +322,19 @@ fun StreakTheme(
         darkTheme -> DarkFit
         else -> LightFit
     }
+    val animatedScheme = scheme.animated()
     CompositionLocalProvider(LocalFitColors provides fit.animated()) {
         MaterialTheme(
-            colorScheme = scheme.animated(),
+            colorScheme = animatedScheme,
             typography = BoldTypography,
             shapes = FitShapes,
-            content = content,
-        )
+        ) {
+            // Compose's default content color is black and only Surface and Card replace it, so text
+            // drawn straight on the page (screen titles, empty states, section labels) came out black
+            // on the dark background. The theme now hands every Text the on-background color.
+            CompositionLocalProvider(LocalContentColor provides animatedScheme.onBackground) {
+                content()
+            }
+        }
     }
 }

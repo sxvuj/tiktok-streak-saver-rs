@@ -190,7 +190,11 @@ class StreakService : Service() {
             return
         }
 
-        val reply = Reply.parse(RustCore.runStartJson(filesDir.absolutePath, targetedCsv))
+        // The run skips a chat only when the message it already has lasts until the next regular
+        // run, so the engine needs to know when that is. The log line shows it in a bug report.
+        val nextRegular = Scheduler.nextRegularRunMs(this)
+        DebugLog.i(TAG, "Next regular run is at $nextRegular")
+        val reply = Reply.parse(RustCore.runStartJson(filesDir.absolutePath, targetedCsv, nextRegular))
         val data = reply.obj
         if (!reply.ok || data == null) {
             abort("Could not start the run: ${reply.error}", retryReason = "send_error")

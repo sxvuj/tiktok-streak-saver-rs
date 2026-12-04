@@ -33,6 +33,12 @@
   <img src="docs/images/showcase.png" width="100%" alt="Streak Saver RS screens: Friends list with per-chat switches, Settings with the Verify and Log out buttons, Today with the daily gauge, run History in dark theme, and the frosted glass floating bottom bar"/>
 </div>
 
+<div align="center">
+  <img src="docs/images/showcase-tilt.png" width="100%" alt="Five phones leaning on a diagonal: Today, Friends and Settings in light and dark, History, and the name popup"/>
+  <br>
+  <img src="docs/images/showcase-lineup.png" width="100%" alt="A lineup of five phones on a grid: History, Today, Settings, the Friends menu and Colors"/>
+</div>
+
 <details>
 <summary><b>All screenshots (light and dark)</b></summary>
 <br>
@@ -45,6 +51,10 @@
 | Message editor | Live log popup | Colors | Diagnostics card |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/messages.png" width="200" alt="Message editor with the random list"/> | <img src="docs/screenshots/live-log.png" width="200" alt="Live log popup"/> | <img src="docs/screenshots/colors.png" width="200" alt="Colors screen with System (Dynamic) and nine basic colors"/> | <img src="docs/screenshots/settings-diagnostics.png" width="200" alt="Diagnostics card in Settings"/> |
+
+| Name popup | Name popup, dark | Friends menu | Bar over scrolled text |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/popup-name.png" width="200" alt="Edit name popup over a blurred, dimmed Settings screen"/> | <img src="docs/screenshots/popup-name-dark.png" width="200" alt="Edit name popup, dark theme"/> | <img src="docs/screenshots/menu.png" width="200" alt="Friends menu with Import list, Export list and Remove all"/> | <img src="docs/screenshots/settings-scrolled.png" width="200" alt="Settings scrolled, with the frosted bottom bar over the text"/> |
 
 </details>
 
@@ -89,7 +99,7 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 ### 5. 🎨 Rounded Material 3 design
 - **Google Sans Flex** with its roundness axis turned all the way up, in heavy weights.
 - **Spring motion** tuned to Material 3 Expressive: fade-through tabs, staggered cards, count-up numbers, a gauge that sweeps and bounces at 100%, squishy buttons.
-- **Frosted glass.** Cards are translucent over a soft color glow, and the bottom bar is four separate floating glass pills with a real backdrop blur on Android 12 and newer (a solid tint on older versions).
+- **Frosted glass, only where it belongs.** The floating bottom bar and the popups are frosted glass: a real backdrop blur under a nearly opaque tint on Android 12 and newer (a solid color on older versions). Cards, rows and buttons are plain Material 3 Expressive containers in the style of the Fitbit / Google Health app.
 - **Popups that grow out of what you tapped.** Dialogs, menus and the live log expand from the button that opened them and shrink back into it, like the Android 16 Quick Settings tiles.
 - **Colors screen.** Pick **System (Dynamic)** (Material You / Monet on Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple or Grey.
 - **Light and dark** themes.
@@ -202,7 +212,7 @@ Alarm fires (or you tap Run now)
    -> the next alarm is always armed (interval, fixed time, or a 1 hour retry after errors)
 ```
 
-"Messaged recently" means within the skip window: 20 hours for a fixed daily time, otherwise the interval minus one hour. It is measured in elapsed hours, not calendar days, so a 23 hour interval never skips a whole run by accident.
+A chat is skipped only when the message it already has lasts until the next regular run. The run asks "if I skip this chat now, will the next scheduled run still reach it inside the streak window?", using the real time of the next scheduled run and the time between regular runs (the interval, or a day for a fixed time), with 30 minutes of slack. So a manual run in the evening never makes the early-morning run skip a chat (that used to leave it almost 34 hours without a message), while an hourly retry still skips chats that the regular run just sent. It is measured in elapsed time, not calendar days.
 
 ---
 
@@ -223,6 +233,7 @@ tiktok-streak-saver-rs/
 ├── scripts/
 │   ├── js-test/                # Page script tests on a fake TikTok page (Node)
 │   ├── screenshots/            # Emulator screenshots with demo data, used by CI
+│   ├── release-notes.sh        # Builds the GitHub Release text from CHANGELOG.md
 │   ├── smoke-test.sh           # Emulator smoke test: install, open every tab, check for crashes
 │   ├── make-keystore.sh        # Creates the release signing key and prints the secrets to set
 │   └── make-fonts.py           # Builds the rounded Google Sans Flex instances
@@ -295,7 +306,7 @@ Releases are built by GitHub Actions, never by hand.
 
 1. **One time:** run `./scripts/make-keystore.sh` and add the four secrets it prints (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) under **Settings > Secrets and variables > Actions**. Back up the keystore; a lost key means users can no longer update.
 2. Bump `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in the root `Cargo.toml`. CI fails if they disagree.
-3. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`. It becomes the release notes.
+3. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`: a one line summary, then `### Added`, `### Changed` and `### Fixed` lists. `scripts/release-notes.sh` turns it into the release text, in the style of the PixelBoard releases, and adds the Downloads table and Requirements.
 4. Merge to `main`, then tag and push:
 ```bash
 git tag vX.Y.Z
@@ -379,7 +390,7 @@ Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful
 - **[RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver):** the login guard and inbox viewport fixes ported upstream.
 - **[erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything):** the parity-first Android JNI profile used to structure the port.
 - **[Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex):** the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The visual design follows the Fitbit (Google Health) app; no assets from it are included.
-- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface.
+- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface, and the popup motion (scale up from the tapped element, 300 ms emphasized decelerate) follows its Apache 2.0 licensed dialog code.
 - **[Specter](https://github.com/dpejoh/specter) (by dpejoh):** inspiration for the Material 3 Expressive and frosted glass blend. Thank you both.
 - **[Akshayykadam/PixelBoard](https://github.com/Akshayykadam/PixelBoard):** the README layout this page follows.
 

@@ -300,18 +300,11 @@ jobs:
         with:
           name: StreakSaver-RS-release-apk
           path: dist
-      - name: Extract release notes from CHANGELOG.md
+      - name: Build the release text from CHANGELOG.md
         env:
           VERSION: ${{ needs.android-apk.outputs.version }}
         run: |
-          awk -v v="$VERSION" '
-            $0 ~ "^## \\[?" v "\\]?" { found=1; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "Release v${VERSION}" > release-notes.md
-          fi
+          scripts/release-notes.sh "$VERSION" dist > release-notes.md
           cat release-notes.md
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

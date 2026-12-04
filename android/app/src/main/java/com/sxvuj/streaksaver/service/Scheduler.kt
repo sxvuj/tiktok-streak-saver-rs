@@ -53,6 +53,13 @@ object Scheduler {
         return slot + missed * intervalMs
     }
 
+    /**
+     * When the next normal (non-retry) run is due, in epoch milliseconds, without arming anything.
+     * A run needs this to decide which chats it may skip: a chat is only safe to skip when the
+     * message it already has lasts until this time.
+     */
+    fun nextRegularRunMs(context: Context): Long = nextNormalSlot(context, System.currentTimeMillis())
+
     /** When the next normal (non-retry) run is due, without arming anything. */
     private fun nextNormalSlot(context: Context, now: Long): Long {
         val repo = StreakRepo(context)
