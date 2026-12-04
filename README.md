@@ -233,6 +233,7 @@ tiktok-streak-saver-rs/
 ├── scripts/
 │   ├── js-test/                # Page script tests on a fake TikTok page (Node)
 │   ├── screenshots/            # Emulator screenshots with demo data, used by CI
+│   ├── release-notes.sh        # Builds the GitHub Release text from CHANGELOG.md
 │   ├── smoke-test.sh           # Emulator smoke test: install, open every tab, check for crashes
 │   ├── make-keystore.sh        # Creates the release signing key and prints the secrets to set
 │   └── make-fonts.py           # Builds the rounded Google Sans Flex instances
@@ -305,7 +306,7 @@ Releases are built by GitHub Actions, never by hand.
 
 1. **One time:** run `./scripts/make-keystore.sh` and add the four secrets it prints (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) under **Settings > Secrets and variables > Actions**. Back up the keystore; a lost key means users can no longer update.
 2. Bump `versionName` and `versionCode` in `android/app/build.gradle.kts` and `version` in the root `Cargo.toml`. CI fails if they disagree.
-3. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`. It becomes the release notes.
+3. Add a `## [X.Y.Z] - date` section to `CHANGELOG.md`: a one line summary, then `### Added`, `### Changed` and `### Fixed` lists. `scripts/release-notes.sh` turns it into the release text, in the style of the PixelBoard releases, and adds the Downloads table and Requirements.
 4. Merge to `main`, then tag and push:
 ```bash
 git tag vX.Y.Z

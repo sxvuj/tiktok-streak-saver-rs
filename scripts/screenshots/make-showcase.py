@@ -24,6 +24,15 @@ PAGE = (233, 233, 236)
 INK = (24, 25, 28)
 
 
+def app_version():
+    """The app version from the Cargo workspace, so the banner never shows an old number."""
+    with open(f"{REPO}/Cargo.toml", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("version"):
+                return line.split('"')[1]
+    return ""
+
+
 def font(weight, size):
     return ImageFont.truetype(f"{FONT}/google_sans_flex_{weight}.ttf", size)
 
@@ -199,7 +208,7 @@ def build_bento():
     )
     body = base.copy()
     title = dot_text("STREAK SAVER", "black", 150, 12, 11, 4.3, (252, 252, 254))
-    sub = dot_text("RS 1.5.2", "black", 150, 12, 11, 4.3, (252, 252, 254))
+    sub = dot_text(f"RS {app_version()}", "black", 150, 8, 8, 3.1, (252, 252, 254))
     top = (row1_h - BAND - title.height - 24 - sub.height) // 2
     body.paste(title, ((wide_w - title.width) // 2, top), title)
     body.paste(sub, ((wide_w - sub.width) // 2, top + title.height + 24), sub)
