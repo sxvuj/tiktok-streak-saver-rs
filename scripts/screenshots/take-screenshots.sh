@@ -267,8 +267,16 @@ hold "Edit name" "motion-edit-name-held"
 back_gesture cancel "motion-back-cancel"
 back_gesture commit "motion-back-commit"
 shot "motion-after-back"
-scroll_to "+" && hold "+" "motion-stepper-held" && tap "+" && tap "-" && tap "-"
-scroll_to "Random messages" && tap "Random messages" && tap "Random messages"
+tap "Random messages"
+tap "Random messages"
+# The hour stepper only exists while "Send at a fixed time" is off.
+if tap "Send at a fixed time" && scroll_to "+"; then
+  hold "+" "motion-stepper-held"
+  tap "+"
+  tap "-"
+  tap "-"
+  tap "Send at a fixed time"
+fi
 if scroll_to "Live log" && tap "Live log"; then
   tap "Follow"
   hold "Warnings and errors" "motion-filter-held"
@@ -284,16 +292,28 @@ if scroll_to "Colors" && tap "Colors"; then
   sleep 1
 fi
 
+# Flips the switch at the right end of the row that shows $1. Tapping the name would open the editor.
+row_switch() { # text
+  local x y
+  read -r x y <<<"$(locate "$1")"
+  if [ -z "${y:-}" ]; then echo "not on screen: $1"; return 1; fi
+  adb shell input tap $(( SCREEN_W * 855 / 1000 )) $(( y + 40 ))
+  sleep 0.6
+}
+
+launch
 tab 1 "Friends"
 hold "Turn all off" "motion-chip-held"
 tap "Turn all on"
-tap "Raka"
-tap "Raka"
+row_switch "Raka"
+shot "motion-switch-off"
+row_switch "Raka"
 if tap "More"; then
   back_gesture commit "motion-menu-back"
   shot "motion-menu-closed"
 fi
 
+launch
 tab 2 "History"
 hold "All sent" "motion-card-held"
 shot "motion-card-open"
@@ -301,9 +321,9 @@ tap "All sent"
 
 # Quick tab hopping, so transitions get interrupted half way.
 for _ in 1 2; do
-  for name in Home Friends History Settings; do TAP_SETTLE=0.1 tap "$name"; done
+  for name in Today Friends History Settings; do TAP_SETTLE=0.1 tap "$name"; done
 done
-tab 0 "Home"
+tap "Today"
 shot "motion-end"
 
 demo exit
