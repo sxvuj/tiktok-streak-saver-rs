@@ -4,8 +4,9 @@
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
 # every screen in light and dark theme, plus the Colors screen, the live log popup and the frosted
-# glass shots (bar over text, popup opening and open, Friends menu). It ends with a motion check:
-# the same app with animations switched on, pressed and swiped around.
+# glass shots (bar over text, popup opening and open, Friends menu). Then comes a motion check (the
+# same app with animations switched on, pressed and swiped around) and an after-midnight check (what
+# Today and the run notification say before the daily run).
 #
 # Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
 # Output: screenshots/*.png (override with SHOTS_OUT)
@@ -35,17 +36,23 @@ demo network -e wifi show -e level 4
 demo network -e mobile show -e datatype none -e level 4
 demo notifications -e visible false
 
+# Copies every file in $1 into the app's private files folder.
+load_data() { # dir
+  local f name
+  adb shell run-as "$PKG" mkdir -p files
+  for f in "$1"/*; do
+    name="$(basename "$f")"
+    adb push "$f" "/data/local/tmp/$name" >/dev/null
+    adb shell chmod 644 "/data/local/tmp/$name"
+    adb shell run-as "$PKG" cp "/data/local/tmp/$name" "files/$name"
+  done
+  adb shell run-as "$PKG" ls -l files
+}
+
 # Demo data goes in before the first launch, so the app starts with it.
 python3 "$HERE/make-demo-data.py" "$TMP/data"
 : > "$TMP/data/demo_mode"
-adb shell run-as "$PKG" mkdir -p files
-for f in "$TMP"/data/*; do
-  name="$(basename "$f")"
-  adb push "$f" "/data/local/tmp/$name" >/dev/null
-  adb shell chmod 644 "/data/local/tmp/$name"
-  adb shell run-as "$PKG" cp "/data/local/tmp/$name" "files/$name"
-done
-adb shell run-as "$PKG" ls -l files
+load_data "$TMP/data"
 
 launch() {
   adb shell am force-stop "$PKG"
@@ -385,7 +392,76 @@ if [ -n "$before" ] && [ "$before" = "$after" ]; then
   echo "FAIL: the friends list did not scroll"; exit 1
 fi
 
+# --- After midnight ------------------------------------------------------------------------------
+# Past midnight and before the daily run, no chat has had a message "today", yet none is due:
+# yesterday's still counts. Today and the notification of a Run now have to say the same thing,
+# with the same time as the fixed daily time (not a minute earlier).
+adb shell am force-stop "$PKG"
+# A time zone in which it is now between 1 and 2 in the morning. Etc/GMT names have the sign flipped.
+hour=$(( 10#$(date -u +%H) ))
+offset=$(( (1 - hour + 24) % 24 ))
+if [ "$offset" -gt 12 ]; then offset=$(( offset - 24 )); fi
+if [ "$offset" -gt 0 ]; then zone="Etc/GMT-$offset"
+elif [ "$offset" -lt 0 ]; then zone="Etc/GMT+$(( -offset ))"
+else zone="Etc/GMT"; fi
+adb shell settings put global auto_time_zone 0
+adb shell cmd alarm set-timezone "$zone"
+sleep 3
+echo "time zone $(adb shell getprop persist.sys.timezone), device time $(adb shell date)"
+if [ "$(adb shell getprop persist.sys.timezone | tr -d '\r')" != "$zone" ]; then
+  echo "FAIL: could not set the time zone to $zone"; exit 1
+fi
+demo clock -e hhmm "$(date -u -d "$offset hour" +%H%M)"
+python3 "$HERE/make-demo-data.py" "$TMP/night" --after-midnight "$offset"
+: > "$TMP/night/demo_mode"
+load_data "$TMP/night"
+# The fixed daily time, the way a 12 hour clock writes it, as a pattern (the space before AM varies).
+daily="$(python3 -c 'import json, sys
+s = json.load(open(sys.argv[1], encoding="utf-8"))
+h, m = s["fixed_time_hour"], s["fixed_time_minute"]
+print("%d:%02d\\s*%s" % (h % 12 or 12, m, "AM" if h < 12 else "PM"))' "$TMP/night/settings.json")"
+
+# Fails the job unless the text in file $1 matches pattern $2. UI dumps are read attribute by
+# attribute, so escaped characters compare like the real ones.
+expect() { # file pattern what
+  python3 - "$1" "$2" <<'PY' && { echo "ok: $3"; return 0; }
+import re, sys
+import xml.etree.ElementTree as ET
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+if sys.argv[1].endswith(".xml"):
+    text = "\n".join(n.get("text", "") for n in ET.fromstring(text).iter("node"))
+found = re.search(sys.argv[2], text)
+if found:
+    print("found:", found.group(0))
+sys.exit(0 if found else 1)
+PY
+  echo "FAIL: $3 (pattern: $2)"
+  grep -aE "android\.(title|text)=|text=\"[^\"]" "$1" | head -c 4000
+  exit 1
+}
+
+launch
+shot "home-after-midnight"
+dump
+expect "$TMP/ui.xml" "14 go out at $daily" "Today says when the waiting chats go out"
+expect "$TMP/ui.xml" "Run now has nothing to send yet" "Today says why Run now sends nothing"
+tap "Run now"
+sleep 5
+adb shell dumpsys notification --noredact > "$TMP/notifications.txt"
+expect "$TMP/notifications.txt" "Nothing to send now\. All 14 are due at the $daily run\." "the notification says the same"
+# The run armed the next run itself. It has to be on the daily time, not a minute before it. A fresh
+# start reads the time the run stored.
+launch
+dump
+expect "$TMP/ui.xml" "$daily \\(in " "the next run armed after the run is on the daily time"
+shot "home-after-run"
+
 demo exit
+adb shell cmd statusbar expand-notifications
+sleep 1
+shot "notification-after-midnight"
+adb shell cmd statusbar collapse
+
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $PKG" "$OUT/logcat.txt"; then
   echo "FAIL: crash while taking screenshots"; exit 1

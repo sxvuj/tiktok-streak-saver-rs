@@ -9,7 +9,7 @@ use crate::messages::sanitize_pool;
 use crate::models::{
     builtin_message_count, normalize_target_name, AppSettings, DashboardState, FriendConfig,
     HistoryStats, ImportReport, RandomMessagesState, SavedRandomMessages, SessionState,
-    StreakRunResult, MAX_RUN_HISTORY,
+    StreakRunResult, MAX_RUN_HISTORY, RUN_COVER_SLACK_MINUTES,
 };
 
 const SETTINGS_FILE: &str = "settings.json";
@@ -288,10 +288,15 @@ impl AppStorage {
 
     /// Numbers for the Home screen. `utc_offset_minutes` is the phone's offset from UTC, so
     /// "today" means the user's own calendar day.
+    ///
+    /// `next_regular_run` is the same value a run gets in [`crate::run::RunSession::start`]
+    /// (`None` is read the same way). Which chats are due is decided by the rule runs use, so what
+    /// the app says about a chat cannot differ from what a run does with it.
     pub fn compute_dashboard(
         &self,
         now: DateTime<Utc>,
         utc_offset_minutes: i32,
+        next_regular_run: Option<DateTime<Utc>>,
     ) -> Result<DashboardState> {
         let settings = self.load_settings()?;
         let friends = self.load_friends()?;
@@ -306,6 +311,37 @@ impl AppStorage {
             .iter()
             .filter(|f| f.last_message_sent.map(local_day) == Some(today))
             .count();
+
+        let period = settings.run_period_minutes();
+        let next = next_regular_run.unwrap_or_else(|| now + Duration::minutes(period));
+        let covered = |f: &FriendConfig| {
+            f.is_covered_for_next_run(now, next, period, RUN_COVER_SLACK_MINUTES)
+        };
+        let due_now = enabled.iter().filter(|f| !covered(f)).count();
+        // With automation off and no daily time there is no run to wait for: `next` is only "one
+        // interval from now" and moves along with the clock, so a covered chat frees up by itself.
+        let no_schedule = !settings.is_scheduled && !settings.use_fixed_time;
+        let waiting_runs: Vec<DateTime<Utc>> = enabled
+            .iter()
+            .filter(|f| f.last_message_sent.map(local_day) != Some(today) && covered(f))
+            .map(|f| match f.last_message_sent {
+                Some(sent) if no_schedule => sent + Duration::minutes(RUN_COVER_SLACK_MINUTES),
+                _ => f.next_regular_run_that_sends(next, period, RUN_COVER_SLACK_MINUTES),
+            })
+            .collect();
+        let waiting_run = if no_schedule {
+            waiting_runs.iter().max().copied()
+        } else {
+            waiting_runs.iter().min().copied()
+        };
+        let waiting_run_count = if no_schedule {
+            waiting_runs.len()
+        } else {
+            waiting_runs
+                .iter()
+                .filter(|run| Some(**run) == waiting_run)
+                .count()
+        };
 
         let (mut sent, mut failed) = (0usize, 0usize);
         for run in history.iter().filter(|r| local_day(r.run_time) == today) {
@@ -326,6 +362,10 @@ impl AppStorage {
             groups_total: friends.iter().filter(|f| f.is_group).count(),
             sent_today,
             remaining_today: enabled.len().saturating_sub(sent_today),
+            due_now,
+            waiting: waiting_runs.len(),
+            waiting_run,
+            waiting_run_count,
             success_rate_today_pct,
             last_run_time: history.first().map(|r| r.run_time),
             message_text: settings.message_text,
@@ -787,7 +827,7 @@ mod tests {
         };
         store.append_run_result(run).unwrap();
 
-        let dash = store.compute_dashboard(now, 420).unwrap();
+        let dash = store.compute_dashboard(now, 420, None).unwrap();
         assert_eq!(dash.total_targets, 3);
         assert_eq!(dash.friends_total, 2);
         assert_eq!(dash.groups_total, 1);
@@ -798,7 +838,7 @@ mod tests {
         assert_eq!(dash.last_run_time, Some(at(22, 0, 30)));
 
         // Seen from UTC the same data lands on a different "today".
-        let utc = store.compute_dashboard(now, 0).unwrap();
+        let utc = store.compute_dashboard(now, 0, None).unwrap();
         assert_eq!(utc.sent_today, 1);
         let _ = fs::remove_dir_all(dir);
     }
@@ -806,12 +846,159 @@ mod tests {
     #[test]
     fn dashboard_of_an_empty_store_is_all_zero() {
         let (store, dir) = temp_store("empty");
-        let dash = store.compute_dashboard(at(22, 1, 0), 420).unwrap();
+        let dash = store.compute_dashboard(at(22, 1, 0), 420, None).unwrap();
         assert_eq!(dash.total_targets, 0);
         assert_eq!(dash.sent_today, 0);
         assert_eq!(dash.success_rate_today_pct, None);
         assert_eq!(dash.last_run_time, None);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    /// A store with a fixed 03:30 schedule (or an interval) and chats last messaged at `sent`.
+    fn outlook_store(
+        tag: &str,
+        scheduled: bool,
+        fixed: Option<(u8, u8)>,
+        interval_hours: u8,
+        sent: &[Option<DateTime<Utc>>],
+    ) -> (AppStorage, PathBuf) {
+        let (store, dir) = temp_store(tag);
+        let mut settings = store.load_settings().unwrap();
+        settings.is_scheduled = scheduled;
+        settings.use_fixed_time = fixed.is_some();
+        if let Some((hour, minute)) = fixed {
+            settings.fixed_time_hour = hour;
+            settings.fixed_time_minute = minute;
+        }
+        settings.interval_hours = interval_hours;
+        store.save_settings(&settings).unwrap();
+        for i in 0..sent.len() {
+            store
+                .add_target(&format!("chat{i}"), "", false, at(1, 0, 0))
+                .unwrap();
+        }
+        let mut friends = store.load_friends().unwrap();
+        for (friend, sent) in friends.iter_mut().zip(sent) {
+            friend.last_message_sent = *sent;
+        }
+        store.save_friends(&friends).unwrap();
+        (store, dir)
+    }
+
+    /// How many chats a run started at `now` sends to.
+    fn planned(store: &AppStorage, now: DateTime<Utc>, next: DateTime<Utc>) -> usize {
+        let settings = store.load_settings().unwrap();
+        crate::automation::build_run_plan_for_schedule(
+            &store.load_friends().unwrap(),
+            None,
+            settings.chat_priority,
+            now,
+            next,
+            settings.run_period_minutes(),
+        )
+        .targets
+        .len()
+    }
+
+    #[test]
+    fn dashboard_after_midnight_names_the_run_the_waiting_chats_go_out_in() {
+        // Phone at UTC+7, daily run at 03:30, all 26 chats messaged at 05:59 the day before.
+        let sent = vec![Some(at(20, 22, 59)); 26]; // 21st 05:59 local
+        let (store, dir) = outlook_store("after-midnight", true, Some((3, 30)), 23, &sent);
+        let now = at(21, 18, 17); // 22nd 01:17 local
+        let next = at(21, 20, 30); // 22nd 03:30 local
+
+        let dash = store.compute_dashboard(now, 420, Some(next)).unwrap();
+        assert_eq!(dash.sent_today, 0);
+        assert_eq!(dash.remaining_today, 26);
+        assert_eq!(dash.due_now, 0);
+        assert_eq!(dash.waiting, 26);
+        assert_eq!(dash.waiting_run, Some(next));
+        assert_eq!(dash.waiting_run_count, 26);
+        // The same answer the run itself gives, now and at 03:30.
+        assert_eq!(planned(&store, now, next), 0);
+        assert_eq!(planned(&store, next, next + Duration::hours(24)), 26);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn dashboard_separates_chats_that_can_go_now_from_waiting_ones() {
+        let sent = [Some(at(20, 22, 59)), Some(at(19, 22, 59)), None];
+        let (store, dir) = outlook_store("mixed", true, Some((3, 30)), 23, &sent);
+        let dash = store
+            .compute_dashboard(at(21, 18, 17), 420, Some(at(21, 20, 30)))
+            .unwrap();
+        assert_eq!(dash.remaining_today, 3);
+        assert_eq!(dash.due_now, 2);
+        assert_eq!(dash.waiting, 1);
+        assert_eq!(dash.waiting_run_count, 1);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn dashboard_without_any_schedule_says_when_the_waiting_chats_free_up() {
+        // Automation off, no daily time, sent 23:50 and 23:55 local, looked at 00:05.
+        let sent = [Some(at(21, 16, 50)), Some(at(21, 16, 55))];
+        let (store, dir) = outlook_store("unscheduled", false, None, 23, &sent);
+        let now = at(21, 17, 5);
+        let dash = store
+            .compute_dashboard(now, 420, Some(now + Duration::hours(23)))
+            .unwrap();
+        assert_eq!(dash.due_now, 0);
+        assert_eq!(dash.waiting, 2);
+        assert_eq!(dash.waiting_run, Some(at(21, 17, 25)));
+        assert_eq!(dash.waiting_run_count, 2);
+        let later = at(21, 17, 26);
+        assert_eq!(planned(&store, later, later + Duration::hours(23)), 2);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn dashboard_agrees_with_the_run_plan_at_every_time_of_day() {
+        // Fixed times (one right after midnight) and intervals, messages up to two days old.
+        let setups: [(Option<(u8, u8)>, u8); 5] = [
+            (Some((3, 30)), 23),
+            (Some((0, 15)), 23),
+            (None, 23),
+            (None, 12),
+            (None, 1),
+        ];
+        for (n, (fixed, interval)) in setups.into_iter().enumerate() {
+            let (store, dir) = outlook_store(&format!("sweep{n}"), true, fixed, interval, &[None]);
+            let settings = store.load_settings().unwrap();
+            let period = settings.run_period_minutes();
+            let mut friends = store.load_friends().unwrap();
+            for now_step in 0..48 {
+                // Whole half hours, so the sweep also lands exactly on the slack boundary.
+                let now = at(21, 0, 0) + Duration::minutes(now_step * 30);
+                let next = match fixed {
+                    Some(_) => {
+                        crate::scheduler::compute_next_run_with_offset(&settings, now, 420)
+                            .unwrap()
+                            .next_run_utc
+                    }
+                    None => now + Duration::minutes(period / 2),
+                };
+                for age in (0..48 * 60).step_by(15) {
+                    friends[0].last_message_sent = Some(now - Duration::minutes(age));
+                    store.save_friends(&friends).unwrap();
+                    let dash = store.compute_dashboard(now, 420, Some(next)).unwrap();
+                    assert_eq!(dash.due_now, planned(&store, now, next));
+                    if dash.waiting == 0 {
+                        continue;
+                    }
+                    assert_eq!(dash.due_now, 0);
+                    let run = dash.waiting_run.unwrap();
+                    assert!(run >= next);
+                    // The named run sends to it, and any regular run before that one does not.
+                    assert_eq!(planned(&store, run, run + Duration::minutes(period)), 1);
+                    if run > next {
+                        assert_eq!(planned(&store, next, next + Duration::minutes(period)), 0);
+                    }
+                }
+            }
+            let _ = fs::remove_dir_all(dir);
+        }
     }
 
     #[test]

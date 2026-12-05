@@ -841,6 +841,9 @@ fun formatTime(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).
 
 fun formatDayLong(ms: Long): String = DateFormat.getDateInstance(DateFormat.FULL).format(Date(ms))
 
+/** "Dec 8, 2026". */
+fun formatDay(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+
 /** "5 min ago", "in 3 h 20 min", "just now". */
 fun relativeTime(targetMs: Long, nowMs: Long): String {
     val diff = targetMs - nowMs

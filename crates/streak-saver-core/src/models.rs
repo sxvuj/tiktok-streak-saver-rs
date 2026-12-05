@@ -154,6 +154,23 @@ impl FriendConfig {
             })
             .unwrap_or(false)
     }
+
+    /// For a chat that [`Self::is_covered_for_next_run`] leaves alone: the first regular run that
+    /// sends to it again. That is the next one, unless the message is so close to it (within the
+    /// slack) that it counts for that run too.
+    pub fn next_regular_run_that_sends(
+        &self,
+        next_regular_run: DateTime<Utc>,
+        period_minutes: i64,
+        slack_minutes: i64,
+    ) -> DateTime<Utc> {
+        match self.last_message_sent {
+            Some(sent) if sent >= next_regular_run - Duration::minutes(slack_minutes) => {
+                next_regular_run + Duration::minutes(period_minutes)
+            }
+            _ => next_regular_run,
+        }
+    }
 }
 
 /// Normalizes a TikTok username (strips leading `@` and trims) or group name (trims).
@@ -277,6 +294,16 @@ pub struct DashboardState {
     /// Enabled chats that received a message on the user's local calendar day.
     pub sent_today: usize,
     pub remaining_today: usize,
+    /// Enabled chats a run started now would send to, whether or not they had a message today.
+    pub due_now: usize,
+    /// Chats counted in `remaining_today` that a run started now leaves alone, because their last
+    /// message lasts until the next regular run.
+    pub waiting: usize,
+    /// When waiting chats are sent to again: the earliest regular run that sends to any of them.
+    /// With no schedule at all, the time from which every one of them can be sent.
+    pub waiting_run: Option<DateTime<Utc>>,
+    /// How many of the waiting chats `waiting_run` is for.
+    pub waiting_run_count: usize,
     /// Success rate over today's runs, `None` when no message was attempted today.
     pub success_rate_today_pct: Option<f64>,
     pub last_run_time: Option<DateTime<Utc>>,

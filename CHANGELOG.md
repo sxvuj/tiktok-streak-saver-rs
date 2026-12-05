@@ -3,9 +3,9 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.6.0] - 2026-12-05
+## [1.6.0] - 2026-12-06
 
-Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. No screens or features were added or removed, and the send engine is unchanged.
+Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. Today and the run notification also agree again on what is waiting to be sent. No screens or features were added or removed, and which chats a run sends to, and how it sends them, is unchanged.
 
 ### Added
 - **Press motion on every button.** Buttons, chips, icon buttons, rows, cards, switches, the bottom bar and popup buttons dip quickly when touched and bounce back on a spring (stiffness 420, damping 0.64) with a short haptic tick. A very quick tap still shows the full bounce. Android's own touch feedback setting turns the tick off.
@@ -22,6 +22,8 @@ Button animations. Every button now moves like the buttons in the Android 17 qui
 - **Popups really morph out of the button now.** Since 1.5.4 the tapped element was meant to turn into its popup, but it stayed on screen and the popup started as an empty shape: the element was drawn straight to the screen instead of into the picture the popup uses. Now the button, card or row is gone while its popup is open, its color and shape turn into the popup, and on close the popup turns back into it, following it if it has moved.
 - A menu takes the place of the button it grows from, and a dialog opened from a menu item grows from that same button.
 - A long press that ends in a popup morphs from the button too, and a scroll no longer counts as the tap a popup grows from.
+- **Today and the run notification no longer contradict each other.** After midnight and before the daily run, Today said "26 still to message" while Run now answered "Nothing to send, everyone is up to date." Today counts the calendar day, but a run skips a chat whose last message still lasts until the next regular run. Today now says when those chats go out ("26 go out at 3:30 AM") with a line saying why Run now has nothing to send yet, and the notification says "Nothing to send now. All 26 are due at the 3:30 AM run." When only some chats are waiting, Today says how many can be sent now.
+- **A fixed daily time no longer shows a minute early** (3:29 AM for 3:30). A time that was already stored with this slip is corrected the next time the app schedules a run.
 
 ## [1.5.4] - 2026-12-04
 

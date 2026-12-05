@@ -58,7 +58,7 @@ object RustCore {
     external fun setAllEnabledJson(storageDir: String, isGroup: Boolean, enabled: Boolean): String
 
     // --- History and dashboard ---------------------------------------------------------------
-    external fun loadDashboardJson(storageDir: String, utcOffsetMinutes: Int): String
+    external fun loadDashboardJson(storageDir: String, utcOffsetMinutes: Int, nextRegularRunMs: Long): String
     external fun loadHistoryJson(storageDir: String): String
     external fun loadHistoryStatsJson(storageDir: String): String
     external fun appendRunResultJson(storageDir: String, runResultJson: String): Long

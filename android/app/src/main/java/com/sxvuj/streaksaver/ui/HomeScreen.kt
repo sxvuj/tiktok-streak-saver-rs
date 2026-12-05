@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sxvuj.streaksaver.data.RunWording
 import com.sxvuj.streaksaver.ui.theme.Fit
 
 @Composable
@@ -139,17 +140,25 @@ fun HomeScreen(
                         }
                     }
                 }
+                // "No message today" is not the same as "due now": after midnight and before the
+                // daily run these lines say when the chats go out instead of "still to message".
+                val wording = RunWording(dash, ui.settings.scheduled, now, ::formatTime, ::formatDay)
                 BlurCrossfadeText(
-                    when {
-                        dash.enabledTargets == 0 -> "No chats turned on"
-                        dash.remainingToday == 0 -> "Everyone is covered today"
-                        else -> "${dash.remainingToday} still to message"
-                    },
+                    wording.headline(ui.session.valid),
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     contentAlignment = Alignment.Center,
                 )
+                wording.detail(ui.session.valid)?.let { why ->
+                    Text(
+                        why,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
 
                 // The gauge counts turned-on chats only. When some are off, say how many chats there
                 // really are, so the number never looks like it lost one.
