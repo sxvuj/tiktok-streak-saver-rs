@@ -168,6 +168,7 @@ capture_tabs() { # suffix
 capture_glass() { # suffix
   launch
   tab 3 "Settings"
+  sleep 1
   adb shell input swipe 540 1700 540 1250 400
   shot "settings-scrolled$1"
   adb shell input swipe 540 1250 540 1900 400
@@ -365,6 +366,20 @@ if tap "More" && tap "Remove all"; then
   adb shell input keyevent 4
   sleep 1.5
   shot "morph-menu-dialog-closed"
+fi
+
+# Rows that popups grow from must still scroll: a swipe that starts on a friend has to move the list.
+top_of() { locate "$1" 2>/dev/null | awk '{print $2}'; }
+launch
+tab 1 "Friends"
+before="$(top_of "Nadia")"
+adb shell input swipe 540 1600 540 1000 400
+sleep 1.5
+after="$(top_of "Nadia")"
+echo "scroll check: Nadia at y=${before:-gone} before, y=${after:-gone} after"
+shot "scroll-friends"
+if [ -n "$before" ] && [ "$before" = "$after" ]; then
+  echo "FAIL: the friends list did not scroll"; exit 1
 fi
 
 demo exit

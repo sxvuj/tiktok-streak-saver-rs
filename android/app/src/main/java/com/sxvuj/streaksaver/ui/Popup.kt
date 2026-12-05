@@ -426,6 +426,12 @@ private fun smooth(edge0: Float, edge1: Float, x: Float): Float {
     return k * k * (3f - 2f * k)
 }
 
+/** How far the element's picture has turned into the popup's content, 0..1, at progress [t]. */
+private fun dissolve(t: Float): Float = smooth(0.08f, 0.55f, t)
+
+/** An element's picture grows with the popup, but a small icon button is not blown up past this. */
+private const val PICTURE_MAX_SCALE = 2.5f
+
 /** Where the popup begins: the element that opened it, or a small spot in its own center. */
 private fun startRect(from: Rect?, to: Rect, half: Float): Rect =
     from ?: Rect(to.center.x - half, to.center.y - half, to.center.x + half, to.center.y + half)
@@ -646,14 +652,18 @@ private fun PopupBody(
                     )
 
                     // The picture of the element itself, scaled to the moving bounds. It is what the
-                    // popup looks like at the start and the end, and fades out in between.
-                    val picture = 1f - smooth(0f, 0.35f, t)
+                    // popup looks like at the start and the end, and cross-fades with the content,
+                    // so the shape is never blank on the way.
+                    val picture = 1f - dissolve(t)
                     if (element != null && !entry.replaced && picture > 0.001f && element.size.width > 0 && element.size.height > 0) {
-                        val k = local.width / element.size.width
+                        val k = (local.width / element.size.width).coerceAtMost(PICTURE_MAX_SCALE)
                         val shown = Path().apply { addRoundRect(RoundRect(local, CornerRadius(r, r))) }
                         clipPath(shown) {
                             withTransform({
-                                translate(local.left, local.top + (local.height - element.size.height * k) / 2f)
+                                translate(
+                                    local.left + (local.width - element.size.width * k) / 2f,
+                                    local.top + (local.height - element.size.height * k) / 2f,
+                                )
                                 scale(k, k, Offset.Zero)
                             }) {
                                 element.layer.alpha = picture
@@ -699,7 +709,7 @@ private fun PopupBody(
                         scaleY = s
                         translationX = local.left
                         translationY = local.top + (local.height - contentHeight) / 2f
-                        alpha = smooth(0.20f, 0.70f, t)
+                        alpha = dissolve(t)
                         val startCorner = entry.element()?.corner?.toPx() ?: maxStartCorner
                         val corner = morphCorner(start, endCorner, startCorner, t) + backCorner * backAmount(entry)
                         shape = BandShape(
