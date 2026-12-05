@@ -4,7 +4,8 @@
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
 # every screen in light and dark theme, plus the Colors screen, the live log popup and the frosted
-# glass shots (bar over text, popup opening and open, Friends menu).
+# glass shots (bar over text, popup opening and open, Friends menu). It ends with a motion check:
+# the same app with animations switched on, pressed and swiped around.
 #
 # Usage: scripts/screenshots/take-screenshots.sh path/to/app-debug.apk
 # Output: screenshots/*.png (override with SHOTS_OUT)
@@ -104,12 +105,11 @@ shot() { # name
   echo "shot $1 ($(wc -c < "$OUT/$1.png") bytes)"
 }
 
-# Taps the lowest element whose text (or content-desc) is exactly $1. Tab names also appear in
-# titles higher up, so the lowest match is the tab itself. Returns 1 if nothing matched.
-tap() { # text [attribute]
-  dump
-  local xy
-  xy="$(python3 - "$TMP/ui.xml" "$1" <<'PY'
+# Prints the middle of the lowest element whose text (or content-desc) is exactly $1. Tab names also
+# appear in titles higher up, so the lowest match is the tab itself.
+locate() { # text
+  dump >&2
+  python3 - "$TMP/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
 # Content scrolls behind the floating bar and stays in the UI tree, so a plain text "Friends" can sit
@@ -131,7 +131,12 @@ for m in re.finditer(r'<node\b[^>]*?>', xml):
 if best:
     print(best[1], best[2])
 PY
-)"
+}
+
+# Taps what locate() finds. Returns 1 if nothing matched.
+tap() { # text
+  local xy
+  xy="$(locate "$1")"
   if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
   # shellcheck disable=SC2086
   adb shell input tap $xy
@@ -211,6 +216,95 @@ sleep 2
 capture_tabs "-dark"
 capture_glass "-dark"
 adb shell cmd uimode night no
+
+# --- Motion check --------------------------------------------------------------------------------
+# Everything above runs with animations switched off, where the springs are critically damped and
+# much of the motion code hardly runs. This switches them on, holds and taps buttons, flips toggles,
+# expands cards and drives the back gesture, so a crash in the motion code fails the job below.
+# The motion-*.png files show things mid-press. They are not README screenshots.
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$scale" 1
+done
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural || true
+sleep 3
+
+# Puts a finger on $1, takes a shot while it is down, then lifts it.
+hold() { # text shot-name
+  local xy
+  xy="$(locate "$1")"
+  if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
+  # shellcheck disable=SC2086
+  adb shell input motionevent DOWN $xy
+  sleep 0.8
+  adb exec-out screencap -p > "$OUT/$2.png"
+  echo "shot $2 (held $1)"
+  # shellcheck disable=SC2086
+  adb shell input motionevent UP $xy
+  sleep 1.5
+}
+
+# The back gesture from the left edge, held part way for a shot. "commit" lets go there, "cancel"
+# slides back to the edge first.
+back_gesture() { # commit|cancel shot-name
+  local y=$(( SCREEN_H / 2 )) x
+  adb shell input motionevent DOWN 2 "$y"
+  for x in 40 100 180 280 400; do adb shell input motionevent MOVE "$x" "$y"; done
+  sleep 0.8
+  adb exec-out screencap -p > "$OUT/$2.png"
+  echo "shot $2 (back gesture held)"
+  if [ "$1" = cancel ]; then
+    for x in 200 80 20 3; do adb shell input motionevent MOVE "$x" "$y"; done
+    adb shell input motionevent UP 3 "$y"
+  else
+    adb shell input motionevent UP 400 "$y"
+  fi
+  sleep 1.5
+}
+
+launch
+tab 3 "Settings"
+hold "Edit name" "motion-edit-name-held"
+back_gesture cancel "motion-back-cancel"
+back_gesture commit "motion-back-commit"
+shot "motion-after-back"
+scroll_to "+" && hold "+" "motion-stepper-held" && tap "+" && tap "-" && tap "-"
+scroll_to "Random messages" && tap "Random messages" && tap "Random messages"
+if scroll_to "Live log" && tap "Live log"; then
+  tap "Follow"
+  hold "Warnings and errors" "motion-filter-held"
+  tap "Warnings and errors"
+  tap "Follow"
+  adb shell input keyevent 4
+  sleep 1
+fi
+if scroll_to "Colors" && tap "Colors"; then
+  hold "Purple" "motion-color-held"
+  tap "Blue"
+  adb shell input keyevent 4
+  sleep 1
+fi
+
+tab 1 "Friends"
+hold "Turn all off" "motion-chip-held"
+tap "Turn all on"
+tap "Raka"
+tap "Raka"
+if tap "More"; then
+  back_gesture commit "motion-menu-back"
+  shot "motion-menu-closed"
+fi
+
+tab 2 "History"
+hold "All sent" "motion-card-held"
+shot "motion-card-open"
+tap "All sent"
+
+# Quick tab hopping, so transitions get interrupted half way.
+for _ in 1 2; do
+  for name in Home Friends History Settings; do TAP_SETTLE=0.1 tap "$name"; done
+done
+tab 0 "Home"
+shot "motion-end"
 
 demo exit
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
