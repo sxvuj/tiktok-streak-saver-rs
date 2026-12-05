@@ -102,24 +102,26 @@ fun HistoryScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PillTonalButton(
-                        "Export log",
-                        onClick = { exportLauncher.launch("streak-saver-history.txt") },
-                        enabled = ui.history.isNotEmpty(),
-                    )
-                    PillButton(
-                        "Clear",
-                        onClick = { confirmClear = true },
-                        enabled = ui.history.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                    )
+                NudgeGroup {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PillTonalButton(
+                            "Export log",
+                            onClick = { exportLauncher.launch("streak-saver-history.txt") },
+                            enabled = ui.history.isNotEmpty(),
+                        )
+                        PillButton(
+                            "Clear",
+                            onClick = { confirmClear = true },
+                            enabled = ui.history.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -144,7 +146,7 @@ fun HistoryScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .animateItem(
                         fadeInSpec = Motion.defaultEffects(),
-                        placementSpec = Motion.offsetSpec,
+                        placementSpec = AzPlacement,
                         fadeOutSpec = Motion.fastEffects(),
                     )
                     .entrance(index + 2, entrance, key = keys[index]),
@@ -186,7 +188,7 @@ private fun RunCard(
     val colors = MaterialTheme.colorScheme
 
     val source = remember { MutableInteractionSource() }
-    val chevron by animateFloatAsState(if (expanded) 180f else 0f, Motion.fastSpatial(), label = "chevron")
+    val chevron by animateFloatAsState(if (expanded) 180f else 0f, azChevron(), label = "chevron")
     Card(
         onClick = { expanded = !expanded },
         enabled = expandable,
@@ -248,8 +250,8 @@ private fun RunCard(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(Motion.sizeSpec, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
-                exit = shrinkVertically(Motion.sizeSpec, shrinkTowards = Alignment.Top) + fadeOut(tween(90)),
+                enter = expandVertically(AzExpandSize, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+                exit = shrinkVertically(AzExpandSize, shrinkTowards = Alignment.Top) + fadeOut(tween(90)),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     entry.failures.forEach { failure ->

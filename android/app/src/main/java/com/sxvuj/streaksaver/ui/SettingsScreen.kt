@@ -66,6 +66,7 @@ import com.sxvuj.streaksaver.ui.theme.Accent
 import com.sxvuj.streaksaver.ui.theme.Fit
 import com.sxvuj.streaksaver.ui.theme.supportsDynamicColor
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.LocalIndication
 
 private const val REPO_URL = "https://github.com/sxvuj/tiktok-streak-saver-rs"
 private const val ORIGINAL_URL = "https://github.com/Jon2G/TiktokStreakSaver"
@@ -122,8 +123,8 @@ fun SettingsScreen(
             )
             AnimatedVisibility(
                 visible = settings.scheduled,
-                enter = expandVertically(Motion.sizeSpec) + fadeIn(tween(220, delayMillis = 60)),
-                exit = shrinkVertically(Motion.sizeSpec) + fadeOut(tween(90)),
+                enter = expandVertically(AzExpandSize) + fadeIn(tween(220, delayMillis = 60)),
+                exit = shrinkVertically(AzExpandSize) + fadeOut(tween(90)),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     HorizontalDivider(color = colors.outlineVariant)
@@ -140,13 +141,18 @@ fun SettingsScreen(
                         label = "scheduleMode",
                     ) { fixedTime ->
                         if (fixedTime) {
+                            val timeSource = remember { MutableInteractionSource() }
                             Row(
                                 Modifier
-                                    .popupSource()
                                     .fillMaxWidth()
                                     .bleedX(RowBleed)
+                                    .popupSource(corner = 24.dp)
+                                    .pressScale(timeSource, 0.98f)
                                     .clip(MaterialTheme.shapes.medium)
-                                    .clickable { pickingTime = true }
+                                    .clickable(
+                                        interactionSource = timeSource,
+                                        indication = LocalIndication.current,
+                                    ) { pickingTime = true }
                                     .padding(horizontal = RowBleed, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -167,33 +173,35 @@ fun SettingsScreen(
                                 PillTonalButton("Change", onClick = { pickingTime = true })
                             }
                         } else {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Repeat every", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "Between 1 and 23 hours. Keep it under 24 so a streak never lapses.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.onSurfaceVariant,
-                                    )
+                            NudgeGroup {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Repeat every", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Between 1 and 23 hours. Keep it under 24 so a streak never lapses.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    }
+                                    StepButton("-", enabled = settings.intervalHours > 1) { model.setInterval(settings.intervalHours - 1) }
+                                    // Tapping + rolls the number up, tapping - rolls it down.
+                                    AnimatedContent(
+                                        targetState = settings.intervalHours,
+                                        transitionSpec = { rollingText(up = targetState > initialState) },
+                                        label = "interval",
+                                    ) { hours ->
+                                        Text(
+                                            "$hours h",
+                                            modifier = Modifier.padding(horizontal = 4.dp),
+                                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    }
+                                    StepButton("+", enabled = settings.intervalHours < 23) { model.setInterval(settings.intervalHours + 1) }
                                 }
-                                StepButton("-", enabled = settings.intervalHours > 1) { model.setInterval(settings.intervalHours - 1) }
-                                // Tapping + rolls the number up, tapping - rolls it down.
-                                AnimatedContent(
-                                    targetState = settings.intervalHours,
-                                    transitionSpec = { rollingText(up = targetState > initialState) },
-                                    label = "interval",
-                                ) { hours ->
-                                    Text(
-                                        "$hours h",
-                                        modifier = Modifier.padding(horizontal = 4.dp),
-                                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                                    )
-                                }
-                                StepButton("+", enabled = settings.intervalHours < 23) { model.setInterval(settings.intervalHours + 1) }
                             }
                         }
                     }
@@ -333,12 +341,14 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ActionChip("Source code", tone = Tone.Primary, onClick = { onOpenUrl(REPO_URL) })
-                ActionChip("Original app", tone = Tone.Secondary, onClick = { onOpenUrl(ORIGINAL_URL) })
+            NudgeGroup {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ActionChip("Source code", tone = Tone.Primary, onClick = { onOpenUrl(REPO_URL) })
+                    ActionChip("Original app", tone = Tone.Secondary, onClick = { onOpenUrl(ORIGINAL_URL) })
+                }
             }
         }
     }
@@ -418,11 +428,13 @@ fun SettingsScreen(
 @Composable
 private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.85f)
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = source,
-        modifier = Modifier.pressScale(source, 0.85f),
+        shape = press.pillShape(30),
+        modifier = Modifier.pressScale(press),
     ) {
         Text(label, style = MaterialTheme.typography.titleLarge)
     }
@@ -545,32 +557,34 @@ private fun SessionCard(
         }
         // Filled, colored pills: the old outlined ones had no fill and nearly vanished on the teal card.
         // FlowRow puts the second button on its own line when both do not fit.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (session.valid) {
-                PillButton(
-                    "Verify",
-                    onClick = onVerify,
-                    icon = Icons.Rounded.CheckCircle,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Fit.colors.teal,
-                        contentColor = Fit.colors.onTeal,
-                    ),
-                )
-                PillButton(
-                    "Log out",
-                    onClick = onLogout,
-                    icon = Icons.AutoMirrored.Rounded.ExitToApp,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.errorContainer,
-                        contentColor = colors.onErrorContainer,
-                    ),
-                )
-            } else {
-                PillButton("Log in to TikTok", onClick = onLogin)
-                PillTonalButton("Check again", onClick = onVerify, icon = Icons.Rounded.Refresh)
+        NudgeGroup {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (session.valid) {
+                    PillButton(
+                        "Verify",
+                        onClick = onVerify,
+                        icon = Icons.Rounded.CheckCircle,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Fit.colors.teal,
+                            contentColor = Fit.colors.onTeal,
+                        ),
+                    )
+                    PillButton(
+                        "Log out",
+                        onClick = onLogout,
+                        icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
+                        ),
+                    )
+                } else {
+                    PillButton("Log in to TikTok", onClick = onLogin)
+                    PillTonalButton("Check again", onClick = onVerify, icon = Icons.Rounded.Refresh)
+                }
             }
         }
     }

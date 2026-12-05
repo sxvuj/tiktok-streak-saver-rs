@@ -64,7 +64,9 @@ object Scheduler {
     private fun nextNormalSlot(context: Context, now: Long): Long {
         val repo = StreakRepo(context)
         val settings = repo.settings()
-        if (settings.useFixedTime) return now + (repo.normalDelayMs() ?: DEFAULT_DELAY_MS)
+        // The core's own time, not our `now` plus its delay: our clock reading is a few milliseconds
+        // older than the core's, so adding them landed just before the minute and 03:30 read 3:29.
+        if (settings.useFixedTime) return repo.normalRunAtMs() ?: (now + DEFAULT_DELAY_MS)
         val intervalMs = settings.intervalHours.coerceIn(1, 23) * HOUR_MS
         return nextIntervalSlot(slotMs(context), intervalMs, now)
     }
