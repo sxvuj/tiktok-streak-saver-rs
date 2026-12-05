@@ -19,6 +19,11 @@ mkdir -p "$OUT"
 adb install -r "$APK" || { echo "install failed"; exit 1; }
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 
+# The emulator's own launcher sometimes stops responding on a busy CI runner, and that system dialog
+# would cover every shot. Keep error dialogs off the screen and close one that is already there.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+
 # A tidy status bar: 10:30, full battery, full signal, no notification icons.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
@@ -45,6 +50,12 @@ launch() {
   adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null
   sleep 6
+  if dump && grep -q "responding" "$TMP/ui.xml"; then
+    echo "closing a not responding dialog"
+    tap "Close app" || tap "Wait" || true
+    adb shell am start -W -n "$PKG/.ui.MainActivity" >/dev/null
+    sleep 3
+  fi
   # Shows in the job log what is on screen, which is how a failed tap gets diagnosed.
   dump && python3 - "$TMP/ui.xml" <<'PY'
 import re, sys
