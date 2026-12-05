@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -111,8 +112,8 @@ import androidx.compose.ui.platform.LocalContext
  *
  * How it works, the same way AZenith's sharedBounds does it:
  *  - An element that can open a popup marks itself with Modifier.popupSource(). It draws itself
- *    through a GraphicsLayer, so the popup has a live picture of it, and it is not drawn at all
- *    while its popup stands in for it.
+ *    through a GraphicsLayer, so the popup has a live picture of it, and it is not shown while its
+ *    popup stands in for it.
  *  - The popup starts exactly as that element (same bounds, corner radius, color and picture) and
  *    its bounds move to the popup's own place on a slow, critically damped spring (stiffness 400,
  *    no bounce). Along the way the element's color turns into the popup surface, its picture fades
@@ -207,6 +208,12 @@ internal class PopupSource(val layer: GraphicsLayer) {
     /** Where the element is now, in root coordinates, so a popup closes into it even if it moved. */
     var bounds by mutableStateOf(Rect.Zero)
 
+    /** True only while the element's own draw is recording its picture into [layer]. */
+    var recording = false
+
+    /** Bumped when the picture was lost, so the element draws and records it again. */
+    var redraw by mutableIntStateOf(0)
+
     /** The element's own corner radius (anything over half its height means a pill) and fill. */
     var corner: Dp = 100.dp
     var color: Color = Color.Unspecified
@@ -228,7 +235,7 @@ private fun LayoutCoordinates.rectInRoot(): Rect = Rect(positionInRoot(), size.t
 
 /**
  * Marks an element that can open a popup: the element then turns into the popup and, on close, the
- * popup turns back into it. The element draws as usual, except that it is not drawn while a popup
+ * popup turns back into it. The element draws as usual, except that it is not shown while a popup
  * stands in for it.
  *
  * [corner] is the element's corner radius (leave it for pills and circles) and [color] its own fill.
@@ -259,14 +266,33 @@ fun Modifier.popupSource(corner: Dp = 100.dp, color: Color = Color.Unspecified):
                 drawContent()
                 return@drawWithContent
             }
+            // Read here so that losing the picture (see below) runs this draw again.
+            source.redraw
             // This is record() of the draw scope, which points the scope's canvas at the layer while
             // the block runs. GraphicsLayer's own record(density, ...) does not: drawContent() would
             // go straight to the screen, leaving the element visible under its popup and the
             // popup with an empty picture of it.
-            layer.record(size = own) {
-                this@drawWithContent.drawContent()
+            source.recording = true
+            try {
+                layer.record(size = own) {
+                    // Compose keeps this block and runs it again when Android has thrown the picture
+                    // away. That happens while some other node is drawing (the popup), and
+                    // drawContent() would then record that node as the element's picture. So record
+                    // nothing then, and ask the element to draw itself again.
+                    if (source.recording) {
+                        this@drawWithContent.drawContent()
+                    } else {
+                        source.redraw++
+                    }
+                }
+            } finally {
+                source.recording = false
             }
-            if (!source.hidden) {
+            if (source.hidden) {
+                // Nothing is shown, but the layer stays referenced: Android throws away the picture
+                // of a layer that nothing on screen draws, and the popup needs it again to close.
+                clipRect(0f, 0f, 0f, 0f) { drawLayer(layer) }
+            } else {
                 layer.alpha = 1f
                 drawLayer(layer)
             }

@@ -346,6 +346,9 @@ slow_morph() { # text name
   adb exec-out screencap -p > "$OUT/morph-$2-4.png"
   sleep 0.7
   adb exec-out screencap -p > "$OUT/morph-$2-5.png"
+  # Late in the close the shape is nearly the element again and must show the element's own picture.
+  sleep 0.4
+  adb exec-out screencap -p > "$OUT/morph-$2-5b.png"
   sleep 8
   adb exec-out screencap -p > "$OUT/morph-$2-6-closed.png"
   echo "shot morph-$2"
