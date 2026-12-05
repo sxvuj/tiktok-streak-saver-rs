@@ -1,7 +1,6 @@
 package com.sxvuj.streaksaver.ui
 
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -87,6 +86,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.compose.foundation.LocalIndication
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 
 /*
  * Popups.
@@ -108,6 +114,8 @@ import androidx.compose.ui.util.lerp
  *  - Closing plays the same motion backwards, ends exactly on the element, and only then is the
  *    element shown again.
  *  - While it opens, the page behind the popup dims and blurs.
+ *  - The back gesture previews the close: while it is held the popup shrinks and rounds and the
+ *    page behind clears a little. Letting go either closes it or lets it spring back.
  *
  * A popup that was not opened by a marked element grows out of the last touch point, and one
  * opened without a recent touch grows out of its own center.
@@ -225,8 +233,14 @@ internal class PopupEntry(
     val blur: Dp,
     val padding: Dp,
 ) {
-    /** 0 is closed (the tapped element), 1 is open. Never goes past 1. */
+    /** 0 is closed (the tapped element), 1 is open. Goes a bit past only when closed by gesture. */
     val progress = Animatable(0f)
+
+    /** How far the back gesture has been pulled, 0..1. */
+    val back = Animatable(0f, 0.001f)
+
+    /** The popup is closing because a back gesture was completed on it. */
+    var closedByGesture = false
     var leaving by mutableStateOf(false)
     var onDismiss: () -> Unit = {}
     var modifier: Modifier by mutableStateOf<Modifier>(Modifier)
@@ -251,7 +265,7 @@ class PopupHost {
     internal fun pageBlurPx(density: Density): Float {
         var best = 0f
         for (entry in entries) {
-            val reach = (entry.progress.value / 0.6f).coerceIn(0f, 1f)
+            val reach = (entry.progress.value / 0.6f).coerceIn(0f, 1f) * backFade(entry)
             best = maxOf(best, with(density) { entry.blur.toPx() } * reach)
         }
         return best
@@ -295,6 +309,19 @@ private class BandShape(private val top: Float, private val bottom: Float, priva
  */
 private fun <T> boundsSpring() = spring<T>(dampingRatio = 1f, stiffness = 400f)
 
+/** While the back gesture is held the popup shrinks to this much less than its size... */
+private const val BACK_SHRINK = 0.10f
+
+/** ...the blur and dimming behind it lift by this much... */
+private const val BACK_LIFT = 0.35f
+
+/** ...and its corners round by this much more. */
+private val BACK_CORNER = 16.dp
+
+private fun backAmount(entry: PopupEntry): Float = entry.back.value.coerceIn(0f, 1f)
+
+private fun backFade(entry: PopupEntry): Float = 1f - BACK_LIFT * backAmount(entry)
+
 private fun smooth(edge0: Float, edge1: Float, x: Float): Float {
     val k = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
     return k * k * (3f - 2f * k)
@@ -331,11 +358,18 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     val alpha = if (!blurSupported || entry.blur.value <= 0f) 1f else if (dark) 0.96f else 0.97f
     val surface = colors.surfaceContainerHigh.copy(alpha = alpha)
 
+    val context = LocalContext.current
     LaunchedEffect(ready, entry.leaving) {
         when {
             entry.leaving && !ready -> host.remove(entry)
             entry.leaving -> {
-                progress.animateTo(0f, boundsSpring())
+                // Pushed away by the back gesture it lands with a small bounce; otherwise it closes
+                // the same calm way it opened.
+                val spec: AnimationSpec<Float> =
+                    if (entry.closedByGesture) Android17Motion.from(context).container() else boundsSpring()
+                // The gesture left the popup shrunk: undo that on the way into the element.
+                launch { entry.back.animateTo(0f, spec) }
+                progress.animateTo(0f, spec)
                 host.remove(entry)
             }
             ready -> progress.animateTo(1f, boundsSpring())
@@ -351,7 +385,23 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
         onDispose { entry.source?.hidden = false }
     }
 
-    BackHandler(enabled = !entry.leaving) { entry.onDismiss() }
+    // The back button closes the popup; the back gesture also previews it while it is held.
+    val scope = rememberCoroutineScope()
+    PredictiveBackHandler(enabled = !entry.leaving) { events ->
+        var gesture = false
+        try {
+            events.collect {
+                gesture = true
+                entry.back.snapTo(it.progress)
+            }
+            entry.closedByGesture = gesture
+            entry.onDismiss()
+        } catch (e: CancellationException) {
+            // Let go early: spring back to the open popup.
+            scope.launch { entry.back.animateTo(0f, Android17Motion.from(context).container(0.001f)) }
+            throw e
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         // The dimming scrim comes up fast, before the popup is half open, like AZenith's. A tap
@@ -360,7 +410,7 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
             Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val reach = (progress.value / 0.5f).coerceIn(0f, 1f)
+                    val reach = (progress.value / 0.5f).coerceIn(0f, 1f) * backFade(entry)
                     drawRect(Color.Black.copy(alpha = entry.scrim * reach))
                 }
                 .pointerInput(entry) {
@@ -446,12 +496,19 @@ private fun PopupBody(
     val hairline = with(density) { border.width.toPx() }
     val shadowStep = with(density) { 4.dp.toPx() }
     val shadowDrop = with(density) { 6.dp.toPx() }
+    val backCorner = with(density) { BACK_CORNER.toPx() }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
             entry.modifier
                 .then(modifier)
                 .onGloballyPositioned { onBounds(it.boundsInRoot()) }
+                // After the position is read, so the shrink never feeds back into the bounds.
+                .graphicsLayer {
+                    val scale = 1f - BACK_SHRINK * backAmount(entry)
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .drawWithContent {
                     val to = target()
                     if (to.width < 1f || to.height < 1f) return@drawWithContent
@@ -460,7 +517,7 @@ private fun PopupBody(
                     val moving = morphRect(start, to, t)
                     // Everything below is drawn in this box's own coordinates.
                     val local = Rect(moving.left - to.left, moving.top - to.top, moving.right - to.left, moving.bottom - to.top)
-                    val r = morphCorner(start, endCorner, maxStartCorner, t)
+                    val r = (morphCorner(start, endCorner, maxStartCorner, t) + backCorner * backAmount(entry))
                         .coerceAtMost(minOf(local.width, local.height) / 2f)
                         .coerceAtLeast(0f)
                     val fill = smooth(0f, 0.4f, t)
@@ -538,7 +595,7 @@ private fun PopupBody(
                         translationX = local.left
                         translationY = local.top + (local.height - contentHeight) / 2f
                         alpha = smooth(0.10f, 0.55f, t)
-                        val corner = morphCorner(start, endCorner, maxStartCorner, t)
+                        val corner = morphCorner(start, endCorner, maxStartCorner, t) + backCorner * backAmount(entry)
                         shape = BandShape(
                             top = (contentHeight - local.height) / (2f * s),
                             bottom = (contentHeight + local.height) / (2f * s),
@@ -628,13 +685,15 @@ fun PopupDialog(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            dismissButton?.invoke()
-            confirmButton()
+        NudgeGroup {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dismissButton?.invoke()
+                confirmButton()
+            }
         }
     }
 }
@@ -657,6 +716,8 @@ fun PopupMenu(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() 
 @Composable
 fun PopupMenuItem(text: String, onClick: () -> Unit, enabled: Boolean = true, danger: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.96f)
     val color = when {
         !enabled -> colors.onSurface.copy(alpha = 0.38f)
         danger -> colors.error
@@ -666,8 +727,14 @@ fun PopupMenuItem(text: String, onClick: () -> Unit, enabled: Boolean = true, da
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .squish(press)
+            .clip(press.pillShape())
+            .clickable(
+                enabled = enabled,
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -688,6 +755,7 @@ fun DialogButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.95f)
     val buttonColors = when (kind) {
         DialogButtonKind.Primary -> ButtonDefaults.buttonColors()
         DialogButtonKind.Tonal -> ButtonDefaults.buttonColors(
@@ -701,9 +769,9 @@ fun DialogButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier.pressScale(source),
+        modifier = modifier.pressScale(press),
         enabled = enabled,
-        shape = CircleShape,
+        shape = press.pillShape(),
         colors = buttonColors,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
         interactionSource = source,

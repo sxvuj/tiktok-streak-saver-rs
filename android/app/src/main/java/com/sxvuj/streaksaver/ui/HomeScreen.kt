@@ -139,24 +139,17 @@ fun HomeScreen(
                         }
                     }
                 }
-                AnimatedContent(
-                    targetState = when {
+                BlurCrossfadeText(
+                    when {
                         dash.enabledTargets == 0 -> "No chats turned on"
                         dash.remainingToday == 0 -> "Everyone is covered today"
                         else -> "${dash.remainingToday} still to message"
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    transitionSpec = { rollingText() },
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
                     contentAlignment = Alignment.Center,
-                    label = "remaining",
-                ) { summary ->
-                    Text(
-                        summary,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                )
 
                 // The gauge counts turned-on chats only. When some are off, say how many chats there
                 // really are, so the number never looks like it lost one.
@@ -249,7 +242,7 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Next run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     val next = settings.nextRunMs
-                    Text(
+                    BlurCrossfadeText(
                         when {
                             !settings.scheduled -> "Automation is off"
                             next == null || next <= 0L -> if (ui.session.valid) "Not scheduled yet" else "Waiting for login"
@@ -260,7 +253,7 @@ fun HomeScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Last run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Text(
+                    BlurCrossfadeText(
                         dash.lastRunMs?.let { "${formatDateTime(it)} (${relativeTime(it, now)})" } ?: "No runs yet",
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -335,10 +328,8 @@ private fun MessageCard(ui: UiData, onEdit: () -> Unit, modifier: Modifier = Mod
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
-                // Each "Show another" rolls the new example in from below.
-                AnimatedContent(targetState = sample, transitionSpec = { rollingText() }, label = "sample") { example ->
-                    Text("\"$example\"", style = MaterialTheme.typography.titleMedium)
-                }
+                // Each "Show another" brings the new example into focus.
+                BlurCrossfadeText("\"$sample\"", style = MaterialTheme.typography.titleMedium)
                 ActionChip("Show another", tone = Tone.Tertiary, onClick = { sample = pool.randomOrNull().orEmpty() })
             }
         } else {

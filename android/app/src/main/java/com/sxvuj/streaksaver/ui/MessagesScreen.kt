@@ -230,16 +230,18 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant,
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            PillTonalButton("Edit as text", onClick = { bulkEditing = true })
-                            PillOutlinedButton(
-                                "Reset",
-                                onClick = { confirmReset = true },
-                                enabled = saved.custom || poolDirty,
-                            )
+                        NudgeGroup {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                PillTonalButton("Edit as text", onClick = { bulkEditing = true })
+                                PillOutlinedButton(
+                                    "Reset",
+                                    onClick = { confirmReset = true },
+                                    enabled = saved.custom || poolDirty,
+                                )
+                            }
                         }
                     }
                 }
@@ -302,7 +304,7 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                         modifier = Modifier
                             .animateItem(
                                 fadeInSpec = Motion.defaultEffects(),
-                                placementSpec = Motion.offsetSpec,
+                                placementSpec = AzPlacement,
                                 fadeOutSpec = Motion.fastEffects(),
                             )
                             .entrance(index + 4, entrance, key = key),
@@ -336,23 +338,25 @@ fun MessagesScreen(model: AppModel, onClose: () -> Unit, modifier: Modifier = Mo
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.inverseOnSurface,
                 )
-                ActionChip(
-                    "Discard",
-                    tone = Tone.Danger,
-                    onClick = {
-                        draft.clear()
-                        draft.addAll(saved.messages)
-                    },
-                )
-                PillButton(
-                    "Save",
-                    onClick = {
-                        model.saveRandomMessages(draft.toList()) { kept ->
+                NudgeGroup {
+                    ActionChip(
+                        "Discard",
+                        tone = Tone.Danger,
+                        onClick = {
                             draft.clear()
-                            draft.addAll(kept)
-                        }
-                    },
-                )
+                            draft.addAll(saved.messages)
+                        },
+                    )
+                    PillButton(
+                        "Save",
+                        onClick = {
+                            model.saveRandomMessages(draft.toList()) { kept ->
+                                draft.clear()
+                                draft.addAll(kept)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -511,9 +515,11 @@ private fun MessageRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit, m
                 )
             }
         }
-        ToneIconButton(Icons.Filled.Edit, "Edit message", onClick = onEdit, tone = Tone.Primary, size = 40.dp)
-        Spacer(Modifier.width(6.dp))
-        ToneIconButton(Icons.Filled.Delete, "Delete message", onClick = onDelete, tone = Tone.Danger, size = 40.dp)
+        NudgeGroup {
+            ToneIconButton(Icons.Filled.Edit, "Edit message", onClick = onEdit, tone = Tone.Primary, size = 40.dp)
+            Spacer(Modifier.width(6.dp))
+            ToneIconButton(Icons.Filled.Delete, "Delete message", onClick = onDelete, tone = Tone.Danger, size = 40.dp)
+        }
         Spacer(Modifier.width(4.dp))
     }
 }

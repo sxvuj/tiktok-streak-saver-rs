@@ -45,6 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.LocalIndication
 import com.sxvuj.streaksaver.ui.theme.Accent
 import com.sxvuj.streaksaver.ui.theme.supportsDynamicColor
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 
 /**
  * The Colors screen: "System (Dynamic)" takes the colors from the wallpaper (Android 12+), and the
@@ -72,9 +80,13 @@ fun ColorsScreen(model: AppModel, onBack: () -> Unit, modifier: Modifier = Modif
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val backSource = remember { MutableInteractionSource() }
+            val backPress = rememberPress(backSource, 0.88f)
             FilledTonalIconButton(
                 onClick = onBack,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.pressScale(backPress).size(48.dp),
+                shape = backPress.pillShape(30),
+                interactionSource = backSource,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = colors.secondaryContainer,
                     contentColor = colors.onSecondaryContainer,
@@ -134,23 +146,25 @@ fun ColorsScreen(model: AppModel, onBack: () -> Unit, modifier: Modifier = Modif
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
         )
-        Column(
-            Modifier.entrance(4, entrance),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Accent.entries.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { accent ->
-                        ColorTile(
-                            accent = accent,
-                            selected = !wallpaper && model.accent == accent,
-                            dimmed = wallpaper,
-                            onClick = {
-                                model.updateAccent(accent)
-                                if (model.dynamicColor) model.updateDynamicColor(false)
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
+        NudgeGroup {
+            Column(
+                Modifier.entrance(4, entrance),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Accent.entries.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { accent ->
+                            ColorTile(
+                                accent = accent,
+                                selected = !wallpaper && model.accent == accent,
+                                dimmed = wallpaper,
+                                onClick = {
+                                    model.updateAccent(accent)
+                                    if (model.dynamicColor) model.updateDynamicColor(false)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -201,14 +215,20 @@ private fun ColorTile(
     modifier: Modifier = Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.93f)
+    val toggled = press.rememberToggleAmount(selected)
     val fade by animateFloatAsState(if (dimmed) 0.45f else 1f, label = "tileFade")
     val ink = if (accent.swatch.luminance() > 0.45f) Color(0xFF1B1B1F) else Color.White
     Box(
         modifier
             .height(84.dp)
             .graphicsLayer { alpha = fade }
-            .pressScale(source, 0.93f)
-            .clip(RoundedCornerShape(28.dp))
+            .pressScale(press)
+            // Round while not picked, a squircle once picked, and halfway there while held.
+            .graphicsLayer {
+                clip = true
+                shape = RoundedCornerShape((28f - 12f * toggled()).coerceAtLeast(0f).dp)
+            }
             .background(accent.swatch)
             .clickable(
                 interactionSource = source,
@@ -225,11 +245,17 @@ private fun ColorTile(
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
         )
-        if (selected) {
+        AnimatedVisibility(
+            visible = selected,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp),
+            enter = fadeIn(tween(160)) +
+                scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.5f),
+            exit = fadeOut(tween(100)) + scaleOut(tween(100)),
+        ) {
             Box(
                 Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(ink),

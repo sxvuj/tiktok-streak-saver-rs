@@ -64,6 +64,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 
 private const val ISSUES_URL = "https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new"
 
@@ -144,39 +146,55 @@ fun LiveLogPopup(model: AppModel, onOpenUrl: (String) -> Unit, onDismiss: () -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = follow,
-                onClick = { follow = !follow },
-                label = { Text("Follow", fontWeight = FontWeight.Bold) },
-                shape = CircleShape,
-            )
-            FilterChip(
-                selected = problemsOnly,
-                onClick = { problemsOnly = !problemsOnly },
-                label = { Text("Warnings and errors", fontWeight = FontWeight.Bold) },
-                leadingIcon = { Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-                shape = CircleShape,
-            )
-            ActionChip(
-                "Copy",
-                tone = Tone.Secondary,
-                onClick = {
-                    clipboard.setText(AnnotatedString(shown.joinToString("\n") { it.text }))
-                    model.showMessage("Copied ${shown.size} lines")
-                },
-            )
-            ActionChip(
-                "Clear",
-                tone = Tone.Danger,
-                onClick = {
-                    DebugLog.clear()
-                    model.showMessage("Log cleared")
-                },
-            )
+        NudgeGroup {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val followSource = remember { MutableInteractionSource() }
+                val followPress = rememberPress(followSource, 0.94f)
+                FilterChip(
+                    selected = follow,
+                    onClick = { follow = !follow },
+                    label = { Text("Follow", fontWeight = FontWeight.Bold) },
+                    shape = followPress.toggleShape(follow),
+                    modifier = Modifier.pressScale(followPress),
+                    interactionSource = followSource,
+                )
+                val problemsSource = remember { MutableInteractionSource() }
+                val problemsPress = rememberPress(problemsSource, 0.94f)
+                FilterChip(
+                    selected = problemsOnly,
+                    onClick = { problemsOnly = !problemsOnly },
+                    label = { Text("Warnings and errors", fontWeight = FontWeight.Bold) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.Warning,
+                            contentDescription = null,
+                            modifier = Modifier.popOnChange(problemsOnly).size(FilterChipDefaults.IconSize),
+                        )
+                    },
+                    shape = problemsPress.toggleShape(problemsOnly),
+                    modifier = Modifier.pressScale(problemsPress),
+                    interactionSource = problemsSource,
+                )
+                ActionChip(
+                    "Copy",
+                    tone = Tone.Secondary,
+                    onClick = {
+                        clipboard.setText(AnnotatedString(shown.joinToString("\n") { it.text }))
+                        model.showMessage("Copied ${shown.size} lines")
+                    },
+                )
+                ActionChip(
+                    "Clear",
+                    tone = Tone.Danger,
+                    onClick = {
+                        DebugLog.clear()
+                        model.showMessage("Log cleared")
+                    },
+                )
+            }
         }
         Box(
             Modifier
@@ -206,12 +224,14 @@ fun LiveLogPopup(model: AppModel, onOpenUrl: (String) -> Unit, onDismiss: () -> 
                 }
             }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PillButton("Send logs", onClick = { shareLogs(context, scope, model) }, icon = Icons.Rounded.Share)
-            PillTonalButton("Report a bug", onClick = { onOpenUrl(bugReportUrl(context, model)) })
+        NudgeGroup {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PillButton("Send logs", onClick = { shareLogs(context, scope, model) }, icon = Icons.Rounded.Share)
+                PillTonalButton("Report a bug", onClick = { onOpenUrl(bugReportUrl(context, model)) })
+            }
         }
     }
 }
@@ -241,12 +261,14 @@ fun DiagnosticsCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PillButton("Send logs", onClick = { shareLogs(context, scope, model) }, icon = Icons.Rounded.Share)
-            PillTonalButton("Report a bug", onClick = { onOpenUrl(bugReportUrl(context, model)) }, icon = Icons.Rounded.Build)
+        NudgeGroup {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PillButton("Send logs", onClick = { shareLogs(context, scope, model) }, icon = Icons.Rounded.Share)
+                PillTonalButton("Report a bug", onClick = { onOpenUrl(bugReportUrl(context, model)) }, icon = Icons.Rounded.Build)
+            }
         }
     }
 }

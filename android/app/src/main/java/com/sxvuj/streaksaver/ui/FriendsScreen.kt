@@ -135,45 +135,47 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
 
             // 12 dp under the search field: the colored chips and the three dots button used to sit
             // right against its outline.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                    .entrance(3, entrance),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ActionChip("Turn all on", tone = Tone.Success, onClick = { model.setAllEnabled(isGroup, true) })
-                Spacer(Modifier.width(8.dp))
-                ActionChip("Turn all off", tone = Tone.Tertiary, onClick = { model.setAllEnabled(isGroup, false) })
-                Box(Modifier.weight(1f))
-                ToneIconButton(Icons.Filled.MoreVert, "More", onClick = { menuOpen = true }, tone = Tone.Primary)
-                if (menuOpen) {
-                    // The menu grows out of the three dots button and closes back into it.
-                    PopupMenu(onDismissRequest = { menuOpen = false }) {
-                        PopupMenuItem(
-                            text = "Import list",
-                            onClick = {
-                                menuOpen = false
-                                importLauncher.launch(arrayOf("*/*"))
-                            },
-                        )
-                        PopupMenuItem(
-                            text = "Export list",
-                            enabled = ui.chats.isNotEmpty(),
-                            onClick = {
-                                menuOpen = false
-                                exportLauncher.launch("streak-saver-friends.json")
-                            },
-                        )
-                        PopupMenuItem(
-                            text = "Remove all",
-                            enabled = ui.chats.isNotEmpty(),
-                            danger = true,
-                            onClick = {
-                                menuOpen = false
-                                confirmClear = true
-                            },
-                        )
+            NudgeGroup {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                        .entrance(3, entrance),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ActionChip("Turn all on", tone = Tone.Success, onClick = { model.setAllEnabled(isGroup, true) })
+                    Spacer(Modifier.width(8.dp))
+                    ActionChip("Turn all off", tone = Tone.Tertiary, onClick = { model.setAllEnabled(isGroup, false) })
+                    Box(Modifier.weight(1f))
+                    ToneIconButton(Icons.Filled.MoreVert, "More", onClick = { menuOpen = true }, tone = Tone.Primary)
+                    if (menuOpen) {
+                        // The menu grows out of the three dots button and closes back into it.
+                        PopupMenu(onDismissRequest = { menuOpen = false }) {
+                            PopupMenuItem(
+                                text = "Import list",
+                                onClick = {
+                                    menuOpen = false
+                                    importLauncher.launch(arrayOf("*/*"))
+                                },
+                            )
+                            PopupMenuItem(
+                                text = "Export list",
+                                enabled = ui.chats.isNotEmpty(),
+                                onClick = {
+                                    menuOpen = false
+                                    exportLauncher.launch("streak-saver-friends.json")
+                                },
+                            )
+                            PopupMenuItem(
+                                text = "Remove all",
+                                enabled = ui.chats.isNotEmpty(),
+                                danger = true,
+                                onClick = {
+                                    menuOpen = false
+                                    confirmClear = true
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -213,7 +215,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                             modifier = Modifier
                                 .animateItem(
                                     fadeInSpec = Motion.defaultEffects(),
-                                    placementSpec = Motion.offsetSpec,
+                                    placementSpec = AzPlacement,
                                     fadeOutSpec = Motion.fastEffects(),
                                 )
                                 .entrance(index + 4, entrance, key = chat.id),
@@ -236,6 +238,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
         }
 
         val fabSource = remember { MutableInteractionSource() }
+        val fabPress = rememberPress(fabSource, 0.92f)
         ExtendedFloatingActionButton(
             onClick = { adding = true },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -245,7 +248,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 }
             },
             expanded = fabExpanded,
-            shape = CircleShape,
+            shape = fabPress.pillShape(),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             interactionSource = fabSource,
@@ -253,7 +256,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 .align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = LocalContentBottomPadding.current)
                 .popupSource()
-                .pressScale(fabSource, 0.92f)
+                .pressScale(fabPress)
                 .entrance(5, entrance),
         )
     }
@@ -334,7 +337,7 @@ private fun ChatRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Avatar(chat.title, chat.isGroup, Modifier.graphicsLayer { alpha = dim })
+            Avatar(chat.title, chat.isGroup, Modifier.popOnChange(chat.enabled).graphicsLayer { alpha = dim })
             Column(
                 Modifier
                     .weight(1f)
@@ -363,7 +366,13 @@ private fun ChatRow(
                     )
                 }
             }
-            Switch(checked = chat.enabled, onCheckedChange = onToggle)
+            val switchSource = remember { MutableInteractionSource() }
+            Switch(
+                checked = chat.enabled,
+                onCheckedChange = onToggle,
+                modifier = Modifier.pressScale(switchSource, 0.9f),
+                interactionSource = switchSource,
+            )
         }
     }
 }

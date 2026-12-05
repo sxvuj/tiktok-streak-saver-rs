@@ -3,6 +3,22 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-05
+
+Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. No screens or features were added or removed, and the send engine is unchanged.
+
+### Added
+- **Press motion on every button.** Buttons, chips, icon buttons, rows, cards, switches, the bottom bar and popup buttons dip quickly when touched and bounce back on a spring (stiffness 420, damping 0.64) with a short haptic tick. A very quick tap still shows the full bounce. Android's own touch feedback setting turns the tick off.
+- **Shape morphing.** Pill buttons soften toward a squircle while held. Buttons that toggle (the Live Log filters and the color tiles) are rounder while off and squarer while on.
+- **Neighbors react.** Buttons that share a row lean about 2.5 dp away from the one being pressed.
+- **Icon pop.** A friend's avatar and the filter icon swell and settle when they are switched.
+- **Back gesture preview on popups.** While the back gesture is held, the popup shrinks, rounds off and the page behind it clears a little. Letting go early springs it back. Completing the gesture closes it with a small bounce. This needs a phone and Android version that report back gesture progress; the back button closes popups as before.
+
+### Changed
+- **AZenith motion**, ported from its Apache 2.0 source: tabs fade and scale when switching, the Colors and Messages screens slide in and out, texts that change blur into the new value, bottom bar icons pop in when selected, and cards and lists expand and reorder on a slow, soft spring.
+- Popups still open from the tapped button and close back into it exactly as in 1.5.4.
+- With Android's Remove animations setting on, the button springs have no overshoot.
+
 ## [1.5.4] - 2026-12-04
 
 A critical fix for chats that stayed unmessaged while the app said everything was up to date, and popups that now morph out of the button you tap and back into it. Also carries everything from 1.5.1 to 1.5.3 below: real frosted glass, colored icon buttons, a corrected chat counter and calmer spacing.

@@ -138,7 +138,7 @@ fun SectionCard(
     ) {
         Column(
             Modifier
-                .animateContentSize(Motion.sizeSpec)
+                .animateContentSize(AzExpandSize)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -184,12 +184,19 @@ fun SwitchRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
+    val rowSource = remember { MutableInteractionSource() }
+    val switchSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .bleedX(RowBleed)
+            .pressScale(rowSource, 0.98f)
             .clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .clickable(
+                enabled = enabled,
+                interactionSource = rowSource,
+                indication = LocalIndication.current,
+            ) { onCheckedChange(!checked) }
             .padding(horizontal = RowBleed, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,14 +204,20 @@ fun SwitchRow(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
             if (subtitle != null) {
-                Text(
+                BlurCrossfadeText(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.pressScale(switchSource, 0.9f),
+            interactionSource = switchSource,
+        )
     }
 }
 
@@ -263,13 +276,14 @@ fun ActionChip(
     enabled: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.94f)
     val container = toneContainer(tone)
     val content = toneContent(tone)
     Box(
         modifier
             .popupSource()
-            .pressScale(source, 0.94f)
-            .clip(CircleShape)
+            .pressScale(press)
+            .clip(press.pillShape())
             .background(if (enabled) container else container.copy(alpha = 0.4f))
             .clickable(
                 enabled = enabled,
@@ -308,14 +322,15 @@ fun ToneIconButton(
     size: Dp = 44.dp,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.88f)
     val container = toneContainer(tone)
     val content = toneContent(tone)
     Box(
         modifier
             .popupSource()
-            .pressScale(source, 0.88f)
+            .pressScale(press)
             .size(size)
-            .clip(CircleShape)
+            .clip(press.pillShape(30))
             .background(if (enabled) container else container.copy(alpha = 0.4f))
             .clickable(
                 enabled = enabled,
@@ -346,13 +361,15 @@ fun ActionRow(
     tone: Tone = Tone.Primary,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier
             .popupSource()
             .fillMaxWidth()
             .bleedX(RowBleed)
+            .pressScale(source, 0.98f)
             .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .padding(horizontal = RowBleed, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -364,7 +381,7 @@ fun ActionRow(
                 Motion.defaultEffects(),
                 label = "actionSubtitle",
             )
-            Text(
+            BlurCrossfadeText(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = subtitleColor,
@@ -462,17 +479,19 @@ fun SegmentedPills(
                     )
                 },
         )
+        NudgeGroup {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             options.forEachIndexed { index, label ->
                 val on = index == selected
                 // How much of the indicator currently covers this label, 0..1, for a smooth recolor.
                 val cover = (1f - kotlin.math.abs(position - index)).coerceIn(0f, 1f)
                 val source = remember { MutableInteractionSource() }
+                val press = rememberPress(source, 0.94f)
                 Box(
                     Modifier
                         .weight(1f)
-                        .pressScale(source, 0.94f)
-                        .clip(CircleShape)
+                        .pressScale(press)
+                        .clip(press.pillShape())
                         .selectable(
                             selected = on,
                             interactionSource = source,
@@ -496,6 +515,7 @@ fun SegmentedPills(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -560,14 +580,15 @@ fun PillButton(
     colors: ButtonColors? = null,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.95f)
     Button(
         onClick = onClick,
         modifier = modifier
             .popupSource()
-            .pressScale(source)
+            .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
-        shape = CircleShape,
+        shape = press.pillShape(),
         colors = colors ?: ButtonDefaults.buttonColors(),
         contentPadding = PillPadding,
         interactionSource = source,
@@ -583,14 +604,15 @@ fun PillTonalButton(
     enabled: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.95f)
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier
             .popupSource()
-            .pressScale(source)
+            .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
-        shape = CircleShape,
+        shape = press.pillShape(),
         contentPadding = PillPadding,
         interactionSource = source,
     ) { PillLabel(text, icon) }
@@ -605,14 +627,15 @@ fun PillOutlinedButton(
     enabled: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.95f)
     OutlinedButton(
         onClick = onClick,
         modifier = modifier
             .popupSource()
-            .pressScale(source)
+            .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
-        shape = CircleShape,
+        shape = press.pillShape(),
         // A tinted outline and label, so the button reads as a button on colored cards too.
         border = BorderStroke(
             1.5.dp,

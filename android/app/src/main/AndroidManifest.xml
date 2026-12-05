@@ -13,6 +13,7 @@
     <application
         android:name=".StreakSaverApp"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Streak Saver RS"
         android:supportsRtl="true"

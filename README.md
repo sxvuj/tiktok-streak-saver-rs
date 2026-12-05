@@ -98,7 +98,8 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 
 ### 5. 🎨 Rounded Material 3 design
 - **Google Sans Flex** with its roundness axis turned all the way up, in heavy weights.
-- **Spring motion** tuned to Material 3 Expressive: fade-through tabs, staggered cards, count-up numbers, a gauge that sweeps and bounces at 100%, squishy buttons.
+- **Android 17 style buttons.** Everything you can tap dips and bounces back with a haptic tick, pills soften into squircles, neighbors in a row lean away, and popups follow the back gesture.
+- **AZenith style motion:** tabs that fade and scale, screens that slide, text that blurs into its new value, soft expanding cards. Plus staggered cards, count-up numbers and a gauge that sweeps and bounces at 100%.
 - **Frosted glass, only where it belongs.** The floating bottom bar and the popups are frosted glass: a real backdrop blur under a nearly opaque tint on Android 12 and newer (a solid color on older versions). Cards, rows and buttons are plain Material 3 Expressive containers in the style of the Fitbit / Google Health app.
 - **Popups that grow out of what you tapped.** Dialogs, menus and the live log expand from the button that opened them and shrink back into it, like the Android 16 Quick Settings tiles.
 - **Colors screen.** Pick **System (Dynamic)** (Material You / Monet on Android 12 and newer) or one of nine basic colors: Blue, Cyan, Green, Yellow, Orange, Red, Pink, Purple or Grey.
@@ -390,7 +391,7 @@ Version 1.0.0 was blocked by Google Play Protect on at least one phone ("Harmful
 - **[RusdiEneri](https://github.com/RusdiEneri/TiktokStreakSaver):** the login guard and inbox viewport fixes ported upstream.
 - **[erkamyaman/rust-anything](https://github.com/erkamyaman/rust-anything):** the parity-first Android JNI profile used to structure the port.
 - **[Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex):** the typeface, used under the SIL Open Font License 1.1 (see `licenses/GoogleSansFlex-OFL.txt`). The visual design follows the Fitbit (Google Health) app; no assets from it are included.
-- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface, and the popup motion (scale up from the tapped element, 300 ms emphasized decelerate) follows its Apache 2.0 licensed dialog code.
+- **[AZenith](https://github.com/Liliya2727/AZenith) (by Zexshia):** the floating, separated glass bottom bar and the frosted look are inspired by its interface, and the press, text, icon, list and screen transitions are adapted from its Apache 2.0 licensed source (see `licenses/AZenith-Apache-2.0.txt`).
 - **[Specter](https://github.com/dpejoh/specter) (by dpejoh):** inspiration for the Material 3 Expressive and frosted glass blend. Thank you both.
 - **[Akshayykadam/PixelBoard](https://github.com/Akshayykadam/PixelBoard):** the README layout this page follows.
 
