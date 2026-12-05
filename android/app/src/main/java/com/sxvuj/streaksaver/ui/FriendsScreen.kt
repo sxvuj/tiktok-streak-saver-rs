@@ -255,7 +255,7 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = LocalContentBottomPadding.current)
-                .popupSource()
+                .popupSource(color = MaterialTheme.colorScheme.primary)
                 .pressScale(fabPress)
                 .entrance(5, entrance),
         )
@@ -327,7 +327,7 @@ private fun ChatRow(
         interactionSource = source,
         modifier = modifier
             .fillMaxWidth()
-            .popupSource()
+            .popupSource(corner = 32.dp, color = MaterialTheme.colorScheme.surfaceContainerLow)
             .pressScale(source, 0.97f),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

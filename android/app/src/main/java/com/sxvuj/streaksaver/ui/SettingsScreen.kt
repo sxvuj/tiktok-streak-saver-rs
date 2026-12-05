@@ -144,9 +144,9 @@ fun SettingsScreen(
                             val timeSource = remember { MutableInteractionSource() }
                             Row(
                                 Modifier
-                                    .popupSource()
                                     .fillMaxWidth()
                                     .bleedX(RowBleed)
+                                    .popupSource(corner = 24.dp)
                                     .pressScale(timeSource, 0.98f)
                                     .clip(MaterialTheme.shapes.medium)
                                     .clickable(

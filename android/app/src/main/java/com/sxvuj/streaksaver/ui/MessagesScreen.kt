@@ -491,7 +491,7 @@ private fun MessageRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit, m
     Row(
         modifier
             .fillMaxWidth()
-            .popupSource()
+            .popupSource(corner = 32.dp, color = colors.surfaceContainerLow)
             .pressScale(source, 0.97f)
             .clip(MaterialTheme.shapes.large)
             .background(colors.surfaceContainerLow)

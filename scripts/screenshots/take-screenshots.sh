@@ -326,6 +326,47 @@ done
 tap "Today"
 shot "motion-end"
 
+# Opens a popup from $1 with animations slowed ten times and takes shots on the way there and back.
+# The tapped element has to be gone, turning into the popup, and turn back into itself on close.
+slow_morph() { # text name
+  local xy
+  xy="$(locate "$1")"
+  if [ -z "$xy" ]; then echo "not on screen: $1"; return 1; fi
+  adb shell settings put global animator_duration_scale 10
+  sleep 1
+  # shellcheck disable=SC2086
+  adb shell input tap $xy
+  adb exec-out screencap -p > "$OUT/morph-$2-1.png"
+  sleep 0.7
+  adb exec-out screencap -p > "$OUT/morph-$2-2.png"
+  sleep 7
+  adb exec-out screencap -p > "$OUT/morph-$2-3-open.png"
+  adb shell input keyevent 4
+  adb exec-out screencap -p > "$OUT/morph-$2-4.png"
+  sleep 0.7
+  adb exec-out screencap -p > "$OUT/morph-$2-5.png"
+  sleep 8
+  adb exec-out screencap -p > "$OUT/morph-$2-6-closed.png"
+  echo "shot morph-$2"
+  adb shell settings put global animator_duration_scale 1
+  sleep 1
+}
+
+launch
+tab 3 "Settings"
+slow_morph "Edit name" "name"
+launch
+tab 1 "Friends"
+slow_morph "More" "menu"
+slow_morph "Raka" "row"
+# A dialog opened from a menu item belongs to the menu's button. Only the menu item is tapped.
+if tap "More" && tap "Remove all"; then
+  shot "morph-menu-dialog-open"
+  adb shell input keyevent 4
+  sleep 1.5
+  shot "morph-menu-dialog-closed"
+fi
+
 demo exit
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $PKG" "$OUT/logcat.txt"; then

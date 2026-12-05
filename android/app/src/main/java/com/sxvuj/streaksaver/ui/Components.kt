@@ -281,7 +281,7 @@ fun ActionChip(
     val content = toneContent(tone)
     Box(
         modifier
-            .popupSource()
+            .popupSource(color = container)
             .pressScale(press)
             .clip(press.pillShape())
             .background(if (enabled) container else container.copy(alpha = 0.4f))
@@ -327,7 +327,7 @@ fun ToneIconButton(
     val content = toneContent(tone)
     Box(
         modifier
-            .popupSource()
+            .popupSource(color = container)
             .pressScale(press)
             .size(size)
             .clip(press.pillShape(30))
@@ -364,9 +364,9 @@ fun ActionRow(
     val source = remember { MutableInteractionSource() }
     Row(
         modifier
-            .popupSource()
             .fillMaxWidth()
             .bleedX(RowBleed)
+            .popupSource(corner = 24.dp)
             .pressScale(source, 0.98f)
             .clip(MaterialTheme.shapes.medium)
             .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
@@ -584,7 +584,7 @@ fun PillButton(
     Button(
         onClick = onClick,
         modifier = modifier
-            .popupSource()
+            .popupSource(color = colors?.containerColor ?: MaterialTheme.colorScheme.primary)
             .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
@@ -608,7 +608,7 @@ fun PillTonalButton(
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier
-            .popupSource()
+            .popupSource(color = MaterialTheme.colorScheme.secondaryContainer)
             .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
@@ -631,7 +631,7 @@ fun PillOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         modifier = modifier
-            .popupSource()
+            .popupSource(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
             .pressScale(press)
             .heightIn(min = 52.dp),
         enabled = enabled,
