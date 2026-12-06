@@ -35,8 +35,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -113,8 +119,9 @@ fun SettingsScreen(
             onLogout = { confirmLogout = true },
         )
 
-        SectionCard(title = "Automation", modifier = Modifier.entrance(2, entrance)) {
+        SectionCard(label = "Automation", modifier = Modifier.entrance(2, entrance)) {
             SwitchRow(
+                icon = Icons.Rounded.Refresh,
                 title = "Background automation",
                 subtitle = if (settings.scheduled) "Sends streaks on its own, even when the app is closed."
                 else "Off. Streaks are only sent when you tap Run now.",
@@ -129,6 +136,8 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     HorizontalDivider(color = colors.outlineVariant)
                     SwitchRow(
+                        icon = Icons.Rounded.DateRange,
+                        tone = Tone.Success,
                         title = "Send at a fixed time",
                         subtitle = "Uses your phone's local time.",
                         checked = settings.useFixedTime,
@@ -136,7 +145,7 @@ fun SettingsScreen(
                     )
                     AnimatedContent(
                         targetState = settings.useFixedTime,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(start = 56.dp),
                         transitionSpec = { softSwap() },
                         label = "scheduleMode",
                     ) { fixedTime ->
@@ -209,9 +218,10 @@ fun SettingsScreen(
             }
         }
 
-        SectionCard(title = "Messages", modifier = Modifier.entrance(3, entrance)) {
+        SectionCard(label = "Messages", modifier = Modifier.entrance(3, entrance)) {
             val pool = ui.randomMessages
             ActionRow(
+                icon = Icons.Filled.Edit,
                 title = "Edit messages",
                 subtitle = when {
                     !settings.randomize -> "Single message: \"${settings.messageText.take(60)}\""
@@ -225,12 +235,16 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = colors.outlineVariant)
             SwitchRow(
+                icon = Icons.Rounded.Star,
+                tone = Tone.Tertiary,
                 title = "Random messages",
                 subtitle = "Pick a different message from your list for each chat instead of one fixed text.",
                 checked = settings.randomize,
                 onCheckedChange = { model.setRandomize(it) },
             )
             SwitchRow(
+                icon = Icons.Rounded.Search,
+                tone = Tone.Secondary,
                 title = "Skip chats that can't be found",
                 subtitle = "Keep going when a chat is missing. When off, the run stops at the first one.",
                 checked = settings.skipUnreachable,
@@ -244,8 +258,10 @@ fun SettingsScreen(
             )
         }
 
-        SectionCard(title = "Reliability", modifier = Modifier.entrance(4, entrance)) {
+        SectionCard(label = "Reliability", modifier = Modifier.entrance(4, entrance)) {
             SwitchRow(
+                icon = Icons.Rounded.Warning,
+                tone = Tone.Tertiary,
                 title = "Send early when the battery is low",
                 subtitle = "Runs once before the phone dies if today's messages are still due.",
                 checked = settings.sendOnBatteryLow,
@@ -253,6 +269,7 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = colors.outlineVariant)
             ActionRow(
+                icon = Icons.Rounded.Build,
                 title = "Battery optimization",
                 subtitle = if (ui.ignoringBatteryOptimizations) "Unrestricted. Good." else "Android may delay runs. Set this app to Unrestricted.",
                 good = ui.ignoringBatteryOptimizations,
@@ -260,6 +277,7 @@ fun SettingsScreen(
                 tone = Tone.Tertiary,
             ) { openSettings(context, Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
             ActionRow(
+                icon = Icons.Rounded.DateRange,
                 title = "Exact alarms",
                 subtitle = if (ui.exactAlarmsAllowed) "Allowed. Runs start on time." else "Not allowed. Runs can be a few minutes late.",
                 good = ui.exactAlarmsAllowed,
@@ -274,6 +292,7 @@ fun SettingsScreen(
                 openSettings(context, intent)
             }
             ActionRow(
+                icon = Icons.Rounded.Notifications,
                 title = "Notifications",
                 subtitle = if (ui.notificationsAllowed) "On. You see the result of every run." else "Off. You will not see results.",
                 good = ui.notificationsAllowed,
@@ -304,7 +323,7 @@ fun SettingsScreen(
             modifier = Modifier.entrance(6, entrance),
         )
 
-        SectionCard(title = "About", modifier = Modifier.entrance(7, entrance)) {
+        SectionCard(label = "About", modifier = Modifier.entrance(7, entrance)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Streak Saver RS", style = MaterialTheme.typography.titleMedium)
@@ -454,8 +473,9 @@ private fun AppearanceCard(
     val colors = MaterialTheme.colorScheme
     val wallpaper = dynamicColor && supportsDynamicColor
     val name = if (wallpaper) "System (Dynamic)" else accent.label
-    SectionCard(title = "Appearance", modifier = modifier) {
+    SectionCard(label = "Appearance", modifier = modifier) {
         ActionRow(
+            icon = PaletteIcon,
             title = "Colors",
             subtitle = "Accent palette and Monet dynamic theme",
             action = "Choose",

@@ -23,8 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -202,7 +205,14 @@ private fun RunCard(
         ),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // A round status tile, like the app icons in the Li Qinghe Apps list.
+                IconTile(
+                    if (problem) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
+                    tone = if (problem) Tone.Danger else Tone.Success,
+                    size = 44.dp,
+                    shape = CircleShape,
+                )
                 Column(Modifier.weight(1f)) {
                     Text(formatDateTime(entry.runMs), style = MaterialTheme.typography.titleMedium)
                     Text(

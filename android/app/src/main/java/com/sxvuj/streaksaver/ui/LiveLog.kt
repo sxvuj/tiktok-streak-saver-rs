@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
@@ -247,8 +248,9 @@ fun DiagnosticsCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    SectionCard(title = "Diagnostics", modifier = modifier) {
+    SectionCard(label = "Diagnostics", modifier = modifier) {
         ActionRow(
+            icon = Icons.Rounded.Info,
             title = "Live log",
             subtitle = "Everything the app and the TikTok page script report, as it happens.",
             action = "Open",

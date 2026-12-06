@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -91,7 +92,10 @@ import kotlin.math.sin
 
 // --- Layout --------------------------------------------------------------------------------------
 
-/** The big bold title at the top of a screen, like "Today" in the Fitbit app. */
+/**
+ * The big bold title at the top of a screen, like "Today" in the Fitbit app, with the small scalloped
+ * app badge above it the way Li Qinghe puts its round avatar above its titles.
+ */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -106,6 +110,7 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
+            AppBadge(Modifier.padding(bottom = 10.dp))
             Text(title, style = MaterialTheme.typography.displaySmall)
             if (subtitle != null) {
                 Text(
@@ -122,6 +127,10 @@ fun ScreenHeader(
 /**
  * A large rounded card with an optional bold title. A plain, solid Material 3 container: cards are
  * not glass. Only the bottom bar and the popups are frosted (see Glass.kt).
+ *
+ * [label] puts a small tonal pill above the card that names it, the way Li Qinghe labels its
+ * sections, instead of a title inside the card. [modifier] then applies to the label and the card
+ * together.
  */
 @Composable
 fun SectionCard(
@@ -129,6 +138,25 @@ fun SectionCard(
     title: String? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    label: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (label == null) {
+        CardBody(modifier, title, containerColor, contentColor, content)
+    } else {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionLabel(label)
+            CardBody(Modifier, title, containerColor, contentColor, content)
+        }
+    }
+}
+
+@Composable
+private fun CardBody(
+    modifier: Modifier,
+    title: String?,
+    containerColor: Color,
+    contentColor: Color,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -183,6 +211,8 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
+    tone: Tone = Tone.Primary,
 ) {
     val rowSource = remember { MutableInteractionSource() }
     val switchSource = remember { MutableInteractionSource() }
@@ -201,6 +231,7 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (icon != null) IconTile(icon, tone = tone, size = 44.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
             if (subtitle != null) {
@@ -228,7 +259,7 @@ fun SwitchRow(
 enum class Tone { Primary, Secondary, Tertiary, Success, Danger }
 
 @Composable
-private fun toneContainer(tone: Tone): Color = when (tone) {
+internal fun toneContainer(tone: Tone): Color = when (tone) {
     Tone.Primary -> MaterialTheme.colorScheme.primaryContainer
     Tone.Secondary -> MaterialTheme.colorScheme.secondaryContainer
     Tone.Tertiary -> MaterialTheme.colorScheme.tertiaryContainer
@@ -237,7 +268,7 @@ private fun toneContainer(tone: Tone): Color = when (tone) {
 }
 
 @Composable
-private fun toneContent(tone: Tone): Color = when (tone) {
+internal fun toneContent(tone: Tone): Color = when (tone) {
     Tone.Primary -> MaterialTheme.colorScheme.onPrimaryContainer
     Tone.Secondary -> MaterialTheme.colorScheme.onSecondaryContainer
     Tone.Tertiary -> MaterialTheme.colorScheme.onTertiaryContainer
@@ -359,6 +390,7 @@ fun ActionRow(
     good: Boolean = true,
     action: String? = null,
     tone: Tone = Tone.Primary,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -374,6 +406,7 @@ fun ActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (icon != null) IconTile(icon, tone = tone, size = 44.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
             val subtitleColor by animateColorAsState(
@@ -393,7 +426,7 @@ fun ActionRow(
     }
 }
 
-/** A big number with a caption on a colored tile. */
+/** A big number with a caption on a colored tile, with an optional icon tile on top. */
 @Composable
 fun StatTile(
     value: String,
@@ -401,6 +434,7 @@ fun StatTile(
     modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: Color = MaterialTheme.colorScheme.onSurface,
+    icon: ImageVector? = null,
 ) {
     Column(
         modifier
@@ -409,6 +443,19 @@ fun StatTile(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        if (icon != null) {
+            // The tile's own text color at low strength, so it follows the card in every palette.
+            Box(
+                Modifier
+                    .padding(bottom = 8.dp)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(content.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+            }
+        }
         AnimatedNumberText(value, style = MaterialTheme.typography.headlineSmall, color = content)
         Text(label, style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.85f))
     }

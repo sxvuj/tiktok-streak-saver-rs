@@ -25,6 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -235,36 +238,51 @@ fun HomeScreen(
                 StatTile(
                     dash.friendsTotal.toString(), "Friends", Modifier.weight(1f).fillMaxHeight(),
                     container = colors.primaryContainer, content = colors.onPrimaryContainer,
+                    icon = Icons.Rounded.Person,
                 )
                 StatTile(
                     dash.groupsTotal.toString(), "Groups", Modifier.weight(1f).fillMaxHeight(),
                     container = Fit.colors.tealContainer, content = Fit.colors.onTealContainer,
+                    icon = GroupIcon,
                 )
                 StatTile(
                     dash.successRateTodayPct?.let { "${it.toInt()}%" } ?: "-", "Success today", Modifier.weight(1f).fillMaxHeight(),
                     container = Fit.colors.amberContainer, content = Fit.colors.onAmberContainer,
+                    icon = Icons.Rounded.CheckCircle,
                 )
             }
 
-            SectionCard(title = "Schedule", modifier = Modifier.entrance(3, entrance)) {
+            // Opens and closes behind a chevron, with the two run times as small label-and-value
+            // tiles, the way "Device Info" does it in Li Qinghe.
+            CollapsibleCard(
+                title = "Schedule",
+                icon = Icons.Rounded.DateRange,
+                tone = Tone.Success,
+                modifier = Modifier.entrance(3, entrance),
+            ) {
                 val settings = ui.settings
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Next run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    val next = settings.nextRunMs
-                    BlurCrossfadeText(
-                        when {
+                val next = settings.nextRunMs
+                val hasNext = settings.scheduled && next != null && next > 0L
+                val last = dash.lastRunMs
+                Row(
+                    Modifier.height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    InfoTile(
+                        label = "Next run",
+                        value = when {
                             !settings.scheduled -> "Automation is off"
-                            next == null || next <= 0L -> if (ui.session.valid) "Not scheduled yet" else "Waiting for login"
-                            else -> "${formatDateTime(next)} (${relativeTime(next, now)})"
+                            !hasNext -> if (ui.session.valid) "Not scheduled yet" else "Waiting for login"
+                            else -> formatDateTime(next ?: 0L)
                         },
-                        style = MaterialTheme.typography.titleMedium,
+                        detail = if (hasNext) relativeTime(next ?: 0L, now) else null,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Last run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    BlurCrossfadeText(
-                        dash.lastRunMs?.let { "${formatDateTime(it)} (${relativeTime(it, now)})" } ?: "No runs yet",
-                        style = MaterialTheme.typography.titleMedium,
+                    InfoTile(
+                        label = "Last run",
+                        value = if (last != null) formatDateTime(last) else "No runs yet",
+                        detail = if (last != null) relativeTime(last, now) else null,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
                 if (settings.lastRunFailed) {
@@ -316,7 +334,7 @@ private fun MessageCard(ui: UiData, onEdit: () -> Unit, modifier: Modifier = Mod
     val settings = ui.settings
     val pool = ui.randomMessages.messages
 
-    SectionCard(title = "Message", modifier = modifier) {
+    SectionCard(label = "Message", modifier = modifier) {
         if (settings.randomize) {
             StatusPill(
                 if (pool.isEmpty()) "Random, list empty" else "Random, ${pool.size} messages",

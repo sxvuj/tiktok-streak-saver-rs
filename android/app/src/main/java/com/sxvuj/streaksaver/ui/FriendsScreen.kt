@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -96,8 +97,11 @@ fun FriendsScreen(model: AppModel, now: Long, modifier: Modifier = Modifier) {
                 subtitle = "${ui.chats.count { it.enabled }} of ${ui.chats.size} turned on",
             )
 
-            SegmentedPills(
-                options = listOf("Friends ($friendsCount)", "Groups ($groupsCount)"),
+            ExpandingChips(
+                options = listOf(
+                    ChipOption("Friends $friendsCount", Icons.Rounded.Person),
+                    ChipOption("Groups $groupsCount", GroupIcon),
+                ),
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier

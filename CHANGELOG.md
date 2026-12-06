@@ -3,6 +3,22 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-06
+
+The Li Qinghe layout. Li Qinghe is a tuning module for AxManager whose WebUI has a very clear layout language, and this release brings its structure into the app while the Fitbit look stays the base (the gauge, the heavy rounded type, the colored buttons, and your Monet or accent colors on every surface). Nothing here has a color of its own, and no feature was added or removed.
+
+### Added
+- **A scalloped badge above every screen title** (Today, Friends, History, Settings): the app's bolt on the Fitbit achievement shape, where Li Qinghe puts its round avatar.
+- **Section labels as pills.** Cards in Settings (Automation, Messages, Reliability, Appearance, Diagnostics, About) and the Message card on Today are named by a small tonal pill above the card instead of a title inside it.
+- **Icon tiles on rows.** Settings rows start with a rounded-square tile in the row's own color (Background automation, Send at a fixed time, Edit messages, Random messages, Skip chats, Battery low, Battery optimization, Exact alarms, Notifications, Colors, Live log). The time-of-day and repeat rows sit indented under their switch.
+- **Schedule is a collapsible card** on Today, with a tile and chevron header and the next and last run as two small label-and-value tiles, like "Device Info" in Li Qinghe.
+- **Stat tiles carry an icon tile** (Friends, Groups, Success today).
+- **Friends and Groups are filter chips.** Both are round icons and the selected one opens into a pill with its name and count, like the filters in Li Qinghe's Apps list. The animation is the same spring as the bottom bar.
+- **History runs start with a round status tile** (a check for a run that went through, a warning for one that failed or was skipped).
+
+### Not included
+- No credits screen and no bottom sheets: popups keep morphing out of the button you tap. The Messages editor and the Colors screen keep their current layout.
+
 ## [1.6.0] - 2026-12-06
 
 Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. Today and the run notification also agree again on what is waiting to be sent. No screens or features were added or removed, and which chats a run sends to, and how it sends them, is unchanged.

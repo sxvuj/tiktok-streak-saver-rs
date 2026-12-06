@@ -268,7 +268,7 @@ private fun ColorTile(
 }
 
 /** The Material "palette" icon. It lives in the extended icon set, which the app does not include. */
-private val PaletteIcon: ImageVector by lazy {
+internal val PaletteIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "Palette",
         defaultWidth = 24.dp,
