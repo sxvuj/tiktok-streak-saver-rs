@@ -453,8 +453,16 @@ expect "$TMP/notifications.txt" "Nothing to send now\. All 14 are due at the $da
 # start reads the time the run stored.
 launch
 dump
-# The Next run tile shows the time and, on its own line, how far away it is.
+# The Next run tile shows the time and, on its own line, how far away it is. Schedule sits below the
+# gauge and the stat tiles now, so it is scrolled into view first (and one swipe more, so the lines
+# under the label are on screen too, not only the label).
+scroll_to "Next run" || true
+adb shell input swipe 540 1700 540 1000 400
+sleep 1
+dump
 expect "$TMP/ui.xml" "$daily\\s+in " "the next run armed after the run is on the daily time"
+adb shell input swipe 540 900 540 2000 400
+sleep 1
 shot "home-after-run"
 
 demo exit
