@@ -23,7 +23,7 @@ Button animations. Every button now moves like the buttons in the Android 17 qui
 - A menu takes the place of the button it grows from, and a dialog opened from a menu item grows from that same button.
 - A long press that ends in a popup morphs from the button too, and a scroll no longer counts as the tap a popup grows from.
 - **Today and the run notification no longer contradict each other.** After midnight and before the daily run, Today said "26 still to message" while Run now answered "Nothing to send, everyone is up to date." Today counts the calendar day, but a run skips a chat whose last message still lasts until the next regular run. Today now says when those chats go out ("26 go out at 3:30 AM") with a line saying why Run now has nothing to send yet, and the notification says "Nothing to send now. All 26 are due at the 3:30 AM run." When only some chats are waiting, Today says how many can be sent now.
-- **A fixed daily time no longer shows a minute early** (3:29 AM for 3:30). A time that was already stored with this slip is corrected the next time the app schedules a run.
+- **A fixed daily time no longer shows a minute early** (3:29 AM for 3:30). A run that is already armed at 3:29 keeps that time until it fires, and the run after it is armed on the exact time.
 
 ## [1.5.4] - 2026-12-04
 
