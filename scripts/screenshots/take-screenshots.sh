@@ -453,7 +453,8 @@ expect "$TMP/notifications.txt" "Nothing to send now\. All 14 are due at the $da
 # start reads the time the run stored.
 launch
 dump
-expect "$TMP/ui.xml" "$daily \\(in " "the next run armed after the run is on the daily time"
+# The Next run tile shows the time and, on its own line, how far away it is.
+expect "$TMP/ui.xml" "$daily\\s+in " "the next run armed after the run is on the daily time"
 shot "home-after-run"
 
 demo exit
