@@ -160,7 +160,7 @@ The report contains device and build details, a summary of your settings, record
 - **Reliability:** shortcuts to Battery optimization, Exact alarms and Notifications, each with its current state.
 - **Appearance > Colors:** System (Dynamic) or one of nine basic colors.
 - **Diagnostics:** the live log, Send logs and Report a bug.
-- **About:** version, update check, source code, the original app and credits.
+- **About:** version, update check, source code and the original app.
 
 ---
 
@@ -341,7 +341,7 @@ Tag builds refuse to run without the signing secrets. Branch and pull request bu
 | **Language** | C# on .NET MAUI | Rust core with a Kotlin and Compose shell |
 | **App id** | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
 | **App name** | Streak Saver | Streak Saver RS |
-| **Version** | 2.2.0 | started at 1.0.0 (now 1.4.0) |
+| **Version** | 2.2.0 | started at 1.0.0 (now 1.6.0) |
 | **Platforms** | Android, experimental iOS | Android |
 | **Update source** | Jon2G releases | this repository's releases |
 
