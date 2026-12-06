@@ -3,7 +3,6 @@ package com.sxvuj.streaksaver.ui
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,7 +64,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -478,7 +476,6 @@ private fun morphCorner(start: Rect, endCorner: Float, maxStartCorner: Float, t:
 private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
     val colors = MaterialTheme.colorScheme
     val dark = isDarkSurface()
-    val border = glassBorder()
     val progress = entry.progress
     var target by remember { mutableStateOf(Rect.Zero) }
     var ready by remember { mutableStateOf(false) }
@@ -553,7 +550,6 @@ private fun PopupLayer(host: PopupHost, entry: PopupEntry) {
                 entry = entry,
                 modifier = bodyModifier,
                 surface = surface,
-                border = border,
                 target = { target },
                 onBounds = {
                     target = it
@@ -610,7 +606,6 @@ private fun PopupBody(
     entry: PopupEntry,
     modifier: Modifier,
     surface: Color,
-    border: BorderStroke,
     target: () -> Rect,
     onBounds: (Rect) -> Unit,
 ) {
@@ -618,7 +613,6 @@ private fun PopupBody(
     val endCorner = with(density) { entry.corner.toPx() }
     val maxStartCorner = with(density) { 28.dp.toPx() }
     val touchHalf = with(density) { 28.dp.toPx() }
-    val hairline = with(density) { border.width.toPx() }
     val shadowStep = with(density) { 4.dp.toPx() }
     val shadowDrop = with(density) { 6.dp.toPx() }
     val backCorner = with(density) { BACK_CORNER.toPx() }
@@ -698,17 +692,9 @@ private fun PopupBody(
                         }
                     }
 
+                    // No outline: the Android 17 volume panel has none either. The edge of the popup
+                    // is the blurred page against the surface, with the soft shadow under it.
                     drawContent()
-
-                    val half = hairline / 2f
-                    drawRoundRect(
-                        brush = border.brush,
-                        topLeft = Offset(local.left + half, local.top + half),
-                        size = Size(local.width - hairline, local.height - hairline),
-                        cornerRadius = CornerRadius((r - half).coerceAtLeast(0f), (r - half).coerceAtLeast(0f)),
-                        alpha = (t * 2f).coerceIn(0f, 1f),
-                        style = Stroke(width = hairline),
-                    )
                 }
                 // Swallows taps on the popup itself, so they do not reach the scrim and close it.
                 .pointerInput(Unit) { detectTapGestures { } },

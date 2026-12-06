@@ -17,8 +17,10 @@ Button animations. Every button now moves like the buttons in the Android 17 qui
 ### Changed
 - **AZenith motion**, ported from its Apache 2.0 source: tabs fade and scale when switching, the Colors and Messages screens slide in and out, texts that change blur into the new value, bottom bar icons pop in when selected, and cards and lists expand and reorder on a slow, soft spring.
 - With Android's Remove animations setting on, the button springs have no overshoot.
+- **Popups have no outline any more.** The thin line around a popup is gone. A popup is now just the frosted surface over the blurred page with its soft shadow, like the Android 17 volume panel. The floating bottom bar keeps its hairline.
 
 ### Fixed
+- **Button presses no longer lag.** The corners of a pressed button were recalculated while the button was being composed, so every frame of a tap or a bounce rebuilt the whole button (label, ripple and all), about 30 times per tap. The corner shape is now read while the button is drawn, so a press only moves the corners and the scale and nothing is rebuilt. This covers every pill, chip, icon button, toggle, menu item and bottom bar tab.
 - **Popups really morph out of the button now.** Since 1.5.4 the tapped element was meant to turn into its popup, but it stayed on screen and the popup started as an empty shape: the element was drawn straight to the screen instead of into the picture the popup uses. Now the button, card or row is gone while its popup is open, its color and shape turn into the popup, and on close the popup turns back into it, following it if it has moved.
 - A menu takes the place of the button it grows from, and a dialog opened from a menu item grows from that same button.
 - A long press that ends in a popup morphs from the button too, and a scroll no longer counts as the tap a popup grows from.
