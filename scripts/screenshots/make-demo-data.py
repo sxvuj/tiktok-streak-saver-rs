@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Writes made-up app data for the README screenshots.
 
-Usage: make-demo-data.py OUT_DIR
+Usage: make-demo-data.py OUT_DIR [--after-midnight UTC_OFFSET_HOURS]
 
 Creates friends_list.json, run_history.json, settings.json and session_state.json in the same
 format the Rust core stores them, with times relative to now so the screenshots always read
 "2 h ago" rather than "34 days ago". Every name here is invented.
+
+--after-midnight writes the state of a phone shortly after midnight: every turned-on chat got its
+message about 19 hours ago (yesterday morning) and the daily run is 2 h 12 min away. The offset is
+the device time zone in whole hours.
 """
 import json
 import os
@@ -15,6 +19,10 @@ from datetime import datetime, timedelta, timezone
 
 random.seed(7)
 now = datetime.now(timezone.utc)
+after_midnight = len(sys.argv) > 3 and sys.argv[2] == "--after-midnight"
+utc_offset = timedelta(hours=int(sys.argv[3])) if after_midnight else timedelta()
+# How long ago the latest run was.
+last_run_age = timedelta(hours=19, minutes=18) if after_midnight else timedelta(hours=2)
 
 
 def iso(t):
@@ -48,7 +56,9 @@ for i, (user, name) in enumerate(FRIENDS + GROUPS, start=1):
         "Username": user,
         "DisplayName": name,
         "IsEnabled": enabled,
-        "LastMessageSent": iso(now - timedelta(hours=2, minutes=i)) if enabled and not failing else iso(now - timedelta(days=1, hours=3)),
+        "LastMessageSent": iso(now - last_run_age - timedelta(minutes=i))
+        if enabled and (after_midnight or not failing)
+        else iso(now - timedelta(days=1, hours=3)),
         "SuccessCount": random.randint(18, 40),
         "FailureCount": 2 if failing else random.randint(0, 1),
         "ConsecutiveFailures": 1 if failing else 0,
@@ -57,7 +67,7 @@ for i, (user, name) in enumerate(FRIENDS + GROUPS, start=1):
 
 history = []
 for day in range(8):
-    start = now - timedelta(days=day, hours=2, minutes=random.randint(0, 20))
+    start = now - last_run_age - timedelta(days=day, minutes=random.randint(0, 20))
     results = []
     t = start
     for chat in chats:
@@ -86,7 +96,7 @@ settings = {
     "message_text": "api 🔥",
     "randomize_normal_messages": True,
     "interval_hours": 23,
-    "last_run": iso(now - timedelta(hours=2)),
+    "last_run": iso(now - last_run_age),
     "is_scheduled": True,
     "skip_unreachable_users": True,
     "use_fixed_time": True,
@@ -97,6 +107,12 @@ settings = {
     # Far enough ahead that opening the app never starts a catch-up run on the emulator.
     "next_run_utc": iso(now + timedelta(hours=5, minutes=12)),
 }
+
+if after_midnight:
+    target = (now + utc_offset + timedelta(hours=2, minutes=12)).replace(second=0, microsecond=0)
+    settings["fixed_time_hour"] = target.hour
+    settings["fixed_time_minute"] = target.minute
+    settings["next_run_utc"] = iso(target - utc_offset)
 
 session = {
     "session_valid": True,

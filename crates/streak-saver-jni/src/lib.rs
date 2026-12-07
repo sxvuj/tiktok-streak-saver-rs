@@ -575,18 +575,25 @@ pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_getNextRunEpochM
 // Dashboard and history
 // ---------------------------------------------------------------------------------------------
 
-/// `RustCore.loadDashboardJson(storageDir: String, utcOffsetMinutes: Int): String`
+/// `RustCore.loadDashboardJson(storageDir: String, utcOffsetMinutes: Int, nextRegularRunMs: Long): String`
+/// A `nextRegularRunMs` of zero or less means the next regular run is not known.
 #[no_mangle]
 pub extern "system" fn Java_com_sxvuj_streaksaver_rust_RustCore_loadDashboardJson(
     mut env: JNIEnv<'_>,
     _class: JClass<'_>,
     storage_dir: JString<'_>,
     utc_offset_minutes: jint,
+    next_regular_run_ms: jlong,
 ) -> jstring {
     let res = (|| {
         let storage = open_storage(&mut env, storage_dir)?;
+        let next = if next_regular_run_ms > 0 {
+            DateTime::from_timestamp_millis(next_regular_run_ms)
+        } else {
+            None
+        };
         storage
-            .compute_dashboard(Utc::now(), utc_offset_minutes)
+            .compute_dashboard(Utc::now(), utc_offset_minutes, next)
             .map_err(core_err)
     })();
     respond(&mut env, res)

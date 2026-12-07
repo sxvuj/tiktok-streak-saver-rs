@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sxvuj.streaksaver.data.RunWording
 import com.sxvuj.streaksaver.ui.theme.Fit
 
 @Composable
@@ -139,21 +140,22 @@ fun HomeScreen(
                         }
                     }
                 }
-                AnimatedContent(
-                    targetState = when {
-                        dash.enabledTargets == 0 -> "No chats turned on"
-                        dash.remainingToday == 0 -> "Everyone is covered today"
-                        else -> "${dash.remainingToday} still to message"
-                    },
+                // "No message today" is not the same as "due now": after midnight and before the
+                // daily run these lines say when the chats go out instead of "still to message".
+                val wording = RunWording(dash, ui.settings.scheduled, now, ::formatTime, ::formatDay)
+                BlurCrossfadeText(
+                    wording.headline(ui.session.valid),
                     modifier = Modifier.fillMaxWidth(),
-                    transitionSpec = { rollingText() },
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
                     contentAlignment = Alignment.Center,
-                    label = "remaining",
-                ) { summary ->
+                )
+                wording.detail(ui.session.valid)?.let { why ->
                     Text(
-                        summary,
+                        why,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -249,7 +251,7 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Next run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     val next = settings.nextRunMs
-                    Text(
+                    BlurCrossfadeText(
                         when {
                             !settings.scheduled -> "Automation is off"
                             next == null || next <= 0L -> if (ui.session.valid) "Not scheduled yet" else "Waiting for login"
@@ -260,7 +262,7 @@ fun HomeScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Last run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Text(
+                    BlurCrossfadeText(
                         dash.lastRunMs?.let { "${formatDateTime(it)} (${relativeTime(it, now)})" } ?: "No runs yet",
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -335,10 +337,8 @@ private fun MessageCard(ui: UiData, onEdit: () -> Unit, modifier: Modifier = Mod
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
-                // Each "Show another" rolls the new example in from below.
-                AnimatedContent(targetState = sample, transitionSpec = { rollingText() }, label = "sample") { example ->
-                    Text("\"$example\"", style = MaterialTheme.typography.titleMedium)
-                }
+                // Each "Show another" brings the new example into focus.
+                BlurCrossfadeText("\"$sample\"", style = MaterialTheme.typography.titleMedium)
                 ActionChip("Show another", tone = Tone.Tertiary, onClick = { sample = pool.randomOrNull().orEmpty() })
             }
         } else {

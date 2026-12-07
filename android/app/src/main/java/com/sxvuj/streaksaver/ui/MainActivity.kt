@@ -18,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,6 +91,8 @@ import androidx.core.content.ContextCompat
 import com.sxvuj.streaksaver.ui.theme.StreakTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
@@ -238,10 +238,10 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                     modifier = content,
                     transitionSpec = {
                         when {
-                            targetState < 0 -> sharedAxisX(forward = true)
-                            initialState < 0 -> sharedAxisX(forward = false)
+                            targetState < 0 -> pageTransition(forward = true)
+                            initialState < 0 -> pageTransition(forward = false)
                             rapid -> quickSwap()
-                            else -> fadeThrough()
+                            else -> tabSwitch()
                         }
                     },
                     label = "screen",
@@ -325,6 +325,9 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
     }
 }
 
+/** How far the selected tab pill grows. AZenith uses 1.10 on a wider bar; this one has less room. */
+private const val SELECTED_PILL_SCALE = 1.05f
+
 /** Two tab taps closer together than this count as "hopping": the second one skips the transition. */
 private const val RAPID_TAP_MS = 350L
 
@@ -345,13 +348,15 @@ private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Mod
         fallback = colors.surfaceContainer,
         blur = 28.dp,
     ) {
-        Row(
-            Modifier.padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TABS.forEachIndexed { index, item ->
-                NavPill(item, selected = index == selected, onClick = { onSelect(index) })
+        NudgeGroup {
+            Row(
+                Modifier.padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TABS.forEachIndexed { index, item ->
+                    NavPill(item, selected = index == selected, onClick = { onSelect(index) })
+                }
             }
         }
     }
@@ -361,6 +366,13 @@ private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Mod
 private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
+    val press = rememberPress(source, 0.92f)
+    // AZenith: as the highlight arrives the pill settles past its size and eases back.
+    val arrive by animateFloatAsState(
+        targetValue = if (selected) SELECTED_PILL_SCALE else 1f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow),
+        label = "navPillArrive",
+    )
     val container by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.surfaceContainerHighest.copy(alpha = 0.8f),
         animationSpec = Motion.defaultEffects(),
@@ -373,10 +385,14 @@ private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
     )
     Row(
         Modifier
-            .pressScale(source, 0.92f)
+            .pressScale(press)
+            .graphicsLayer {
+                scaleX = arrive
+                scaleY = arrive
+            }
             .height(PILL_HEIGHT)
             .defaultMinSize(minWidth = 52.dp)
-            .clip(CircleShape)
+            .clip(press.pillShape())
             // Read in the draw phase, so the color glide never recomposes the bar.
             .drawBehind { drawRect(container) }
             .clickable(
@@ -410,25 +426,10 @@ private fun NavPill(item: NavTab, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Swaps outlined for rounded when selected, with a quick squash-and-bounce pop. */
+/** Swaps outlined for rounded when selected, popping the new icon in the way AZenith does. */
 @Composable
 private fun NavIcon(item: NavTab, selected: Boolean, tint: Color) {
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(selected) {
-        if (selected) {
-            pop.snapTo(0.72f)
-            pop.animateTo(1f, Motion.bouncy())
-        }
-    }
-    Crossfade(
-        targetState = selected,
-        animationSpec = tween(160),
-        modifier = Modifier.graphicsLayer {
-            scaleX = pop.value
-            scaleY = pop.value
-        },
-        label = "navIcon",
-    ) { on ->
+    AnimatedContent(targetState = selected, transitionSpec = { iconSwap() }, label = "navIcon") { on ->
         Icon(if (on) item.selectedIcon else item.icon, contentDescription = item.title, tint = tint)
     }
 }

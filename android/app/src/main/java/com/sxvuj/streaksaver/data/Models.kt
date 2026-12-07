@@ -168,6 +168,13 @@ data class Dashboard(
     val groupsTotal: Int = 0,
     val sentToday: Int = 0,
     val remainingToday: Int = 0,
+    /** Enabled chats a run started now would send to. */
+    val dueNow: Int = 0,
+    /** Of [remainingToday], the chats a run started now leaves alone: their last message still counts. */
+    val waiting: Int = 0,
+    /** The run those go out in, and how many of them it is for. */
+    val waitingRunMs: Long? = null,
+    val waitingRunCount: Int = 0,
     val successRateTodayPct: Double? = null,
     val lastRunMs: Long? = null,
 ) {
@@ -179,6 +186,10 @@ data class Dashboard(
             groupsTotal = o.optInt("groups_total"),
             sentToday = o.optInt("sent_today"),
             remainingToday = o.optInt("remaining_today"),
+            dueNow = o.optInt("due_now"),
+            waiting = o.optInt("waiting"),
+            waitingRunMs = o.isoMs("waiting_run"),
+            waitingRunCount = o.optInt("waiting_run_count"),
             successRateTodayPct = if (o.isNull("success_rate_today_pct")) null else o.optDouble("success_rate_today_pct"),
             lastRunMs = o.isoMs("last_run_time"),
         )

@@ -21,8 +21,10 @@ import android.webkit.WebViewClient
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.sxvuj.streaksaver.data.DebugLog
+import com.sxvuj.streaksaver.data.DemoMode
 import com.sxvuj.streaksaver.data.Reply
 import com.sxvuj.streaksaver.data.RunOutcome
+import com.sxvuj.streaksaver.data.RunWording
 import com.sxvuj.streaksaver.data.StreakRepo
 import com.sxvuj.streaksaver.data.Step
 import com.sxvuj.streaksaver.rust.RustCore
@@ -184,7 +186,9 @@ class StreakService : Service() {
         }
 
         val cookies = CookieManager.getInstance().getCookie("https://www.tiktok.com").orEmpty()
-        if (!RustCore.hasValidSessionCookie(cookies)) {
+        // Demo mode (debug builds only) has no TikTok cookie; the CI check of a run with nothing due
+        // goes through here.
+        if (!DemoMode.on(this) && !RustCore.hasValidSessionCookie(cookies)) {
             repo.updateSession(valid = false)
             abort("TikTok login expired. Open the app and log in again.", retryReason = null)
             return
@@ -399,7 +403,7 @@ class StreakService : Service() {
 
         val text = when {
             outcome == null -> note ?: "Run ended."
-            outcome.total == 0 -> note ?: "Nothing to send, everyone is up to date."
+            outcome.total == 0 -> note ?: nothingToSendText()
             else -> buildString {
                 append("Sent ${outcome.sent} of ${outcome.total}")
                 if (outcome.failed > 0) append(" · ${outcome.failed} failed")
@@ -414,6 +418,15 @@ class StreakService : Service() {
         if (!quiet) Notifications.status(this, "Streak Saver", text)
         cleanup()
     }
+
+    /** Says when the chats without a message today go out, in the same terms as the Today screen. */
+    private fun nothingToSendText(): String = RunWording(
+        dash = repo.dashboard(Scheduler.nextRegularRunMs(this)),
+        scheduled = repo.settings().scheduled,
+        nowMs = System.currentTimeMillis(),
+        clock = ::clock,
+        date = { android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(it)) },
+    ).nothingToSend()
 
     /** Ends a run that could not send anything: records why, schedules a retry if sensible. */
     private fun abort(message: String, retryReason: String?) {

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,13 +15,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -74,16 +69,8 @@ object Motion {
 
 // --- Screen transitions --------------------------------------------------------------------------
 
-/** Material "fade through": used between bottom bar tabs, which are not related to each other. */
-fun fadeThrough(): ContentTransform = ContentTransform(
-    targetContentEnter = fadeIn(tween(220, delayMillis = 90, easing = Motion.EmphasizedDecelerate)) +
-        scaleIn(tween(320, delayMillis = 90, easing = Motion.EmphasizedDecelerate), initialScale = 0.94f),
-    initialContentExit = fadeOut(tween(90, easing = Motion.EmphasizedAccelerate)),
-    sizeTransform = SizeTransform(clip = false),
-)
-
 /**
- * For taps that come faster than [fadeThrough] can finish (hopping across tabs). The old screen is
+ * For taps that come faster than [tabSwitch] can finish (hopping across tabs). The old screen is
  * removed at once and the new one fades in quickly, so screens never pile up on top of each other
  * and the app keeps up with the finger instead of queueing transitions.
  */
@@ -92,13 +79,6 @@ fun quickSwap(): ContentTransform = ContentTransform(
     initialContentExit = fadeOut(snap()),
     sizeTransform = null,
 )
-
-/** Material "shared axis X": used to go one level deeper (forward) and back again. */
-fun sharedAxisX(forward: Boolean): ContentTransform {
-    val sign = if (forward) 1 else -1
-    return (slideInHorizontally(Motion.offsetSpec) { sign * it / 4 } + fadeIn(tween(220, delayMillis = 60))) togetherWith
-        (slideOutHorizontally(Motion.offsetSpec) { -sign * it / 4 } + fadeOut(tween(90)))
-}
 
 /** For a number or short label that changes in place: new value rolls in from below (or above when it went down). */
 fun <S> AnimatedContentTransitionScope<S>.rollingText(up: Boolean = true): ContentTransform {
@@ -115,24 +95,6 @@ fun <S> AnimatedContentTransitionScope<S>.softSwap(): ContentTransform =
         SizeTransform(clip = false) { _, _ -> Motion.sizeSpec }
 
 // --- Modifiers -----------------------------------------------------------------------------------
-
-/**
- * Shrinks the element slightly while it is pressed and springs it back on release, the squishy
- * press feedback Google apps use on cards and buttons. Pass the same interaction source that the
- * clickable or button uses.
- */
-fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.96f): Modifier = composed {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = if (pressed) Motion.fastEffects() else Motion.bouncy(),
-        label = "pressScale",
-    )
-    graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
-}
 
 /** Remembers which items already played their entrance, so scrolling back does not replay it. */
 @Stable

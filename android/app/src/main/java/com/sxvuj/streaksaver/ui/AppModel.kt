@@ -202,7 +202,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             settings = settings,
             randomMessages = repo.randomMessages(),
             chats = repo.friends(),
-            dashboard = repo.dashboard(),
+            dashboard = repo.dashboard(Scheduler.nextRegularRunMs(app)),
             history = repo.history(),
             stats = repo.historyStats(),
             session = session,

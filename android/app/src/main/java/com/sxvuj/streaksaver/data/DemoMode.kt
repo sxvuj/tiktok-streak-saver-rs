@@ -12,7 +12,7 @@ import java.io.File
  * flag. Release APKs never have that flag, so this can never switch on for a real user.
  *
  * While on, the app treats the TikTok session as logged in (the emulator has no TikTok cookie), so
- * the screens show what a signed-in user sees.
+ * the screens show what a signed-in user sees, and a run gets as far as deciding what is due.
  */
 object DemoMode {
     private const val MARKER = "demo_mode"

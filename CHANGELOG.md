@@ -3,6 +3,30 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-06
+
+Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. Today and the run notification also agree again on what is waiting to be sent. No screens or features were added or removed, and which chats a run sends to, and how it sends them, is unchanged.
+
+### Added
+- **Press motion on every button.** Buttons, chips, icon buttons, rows, cards, switches, the bottom bar and popup buttons dip quickly when touched and bounce back on a spring (stiffness 420, damping 0.64) with a short haptic tick. A very quick tap still shows the full bounce. Android's own touch feedback setting turns the tick off.
+- **Shape morphing.** Pill buttons soften toward a squircle while held. Buttons that toggle (the Live Log filters and the color tiles) are rounder while off and squarer while on.
+- **Neighbors react.** Buttons that share a row lean about 2.5 dp away from the one being pressed.
+- **Icon pop.** A friend's avatar and the filter icon swell and settle when they are switched.
+- **Back gesture preview on popups.** While the back gesture is held, the popup shrinks, rounds off and the page behind it clears a little. Letting go early springs it back. Completing the gesture closes it with a small bounce. This needs a phone and Android version that report back gesture progress; the back button closes popups as before.
+
+### Changed
+- **AZenith motion**, ported from its Apache 2.0 source: tabs fade and scale when switching, the Colors and Messages screens slide in and out, texts that change blur into the new value, bottom bar icons pop in when selected, and cards and lists expand and reorder on a slow, soft spring.
+- With Android's Remove animations setting on, the button springs have no overshoot.
+- **Popups have no outline any more.** The thin line around a popup is gone. A popup is now just the frosted surface over the blurred page with its soft shadow, like the Android 17 volume panel. The floating bottom bar keeps its hairline.
+
+### Fixed
+- **Button presses no longer lag.** The corners of a pressed button were recalculated while the button was being composed, so every frame of a tap or a bounce rebuilt the whole button (label, ripple and all), about 30 times per tap. The corner shape is now read while the button is drawn, so a press only moves the corners and the scale and nothing is rebuilt. This covers every pill, chip, icon button, toggle, menu item and bottom bar tab.
+- **Popups really morph out of the button now.** Since 1.5.4 the tapped element was meant to turn into its popup, but it stayed on screen and the popup started as an empty shape: the element was drawn straight to the screen instead of into the picture the popup uses. Now the button, card or row is gone while its popup is open, its color and shape turn into the popup, and on close the popup turns back into it, following it if it has moved.
+- A menu takes the place of the button it grows from, and a dialog opened from a menu item grows from that same button.
+- A long press that ends in a popup morphs from the button too, and a scroll no longer counts as the tap a popup grows from.
+- **Today and the run notification no longer contradict each other.** After midnight and before the daily run, Today said "26 still to message" while Run now answered "Nothing to send, everyone is up to date." Today counts the calendar day, but a run skips a chat whose last message still lasts until the next regular run. Today now says when those chats go out ("26 go out at 3:30 AM") with a line saying why Run now has nothing to send yet, and the notification says "Nothing to send now. All 26 are due at the 3:30 AM run." When only some chats are waiting, Today says how many can be sent now.
+- **A fixed daily time no longer shows a minute early** (3:29 AM for 3:30). A run that is already armed at 3:29 keeps that time until it fires, and the run after it is armed on the exact time.
+
 ## [1.5.4] - 2026-12-04
 
 A critical fix for chats that stayed unmessaged while the app said everything was up to date, and popups that now morph out of the button you tap and back into it. Also carries everything from 1.5.1 to 1.5.3 below: real frosted glass, colored icon buttons, a corrected chat counter and calmer spacing.

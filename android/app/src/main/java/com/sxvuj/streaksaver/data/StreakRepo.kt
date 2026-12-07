@@ -24,8 +24,10 @@ class StreakRepo(context: Context) {
     fun friends(): List<Chat> =
         Reply.parse(RustCore.loadFriendsJson(dir)).array?.mapObjects { Chat.from(it) } ?: emptyList()
 
-    fun dashboard(): Dashboard =
-        Reply.parse(RustCore.loadDashboardJson(dir, utcOffsetMinutes())).obj?.let { Dashboard.from(it) }
+    /** [nextRegularRunMs] is `Scheduler.nextRegularRunMs`, the same value a run is started with. */
+    fun dashboard(nextRegularRunMs: Long): Dashboard =
+        Reply.parse(RustCore.loadDashboardJson(dir, utcOffsetMinutes(), nextRegularRunMs)).obj
+            ?.let { Dashboard.from(it) }
             ?: Dashboard()
 
     /** Newest run first. */
@@ -72,10 +74,10 @@ class StreakRepo(context: Context) {
         if (data.has("RetryInOneHour")) 60L * 60L * 1000L else null
     }
 
-    /** Delay until the next normal run, in milliseconds, or null when the settings are invalid. */
-    fun normalDelayMs(): Long? {
+    /** When the next normal run is due, in epoch milliseconds, or null when the settings are invalid. */
+    fun normalRunAtMs(): Long? {
         val data = Reply.parse(RustCore.computeNextRunLocalJson(dir, utcOffsetMinutes())).obj ?: return null
-        return data.optLong("delay_ms", -1L).takeIf { it >= 0 }
+        return data.isoMs("next_run_utc")
     }
 
     fun shouldRunOnBatteryLow(): Boolean = synchronized(LOCK) { RustCore.shouldAnticipateBatteryLow(dir) }
