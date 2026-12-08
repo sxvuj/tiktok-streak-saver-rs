@@ -3,6 +3,13 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2026-12-08
+
+A fix for a friend's direct message going into a group chat.
+
+### Fixed
+- **A direct message could be sent into a group and counted as sent.** When the open chat had no profile link in its header, which is how a group looks, the app took the first profile link anywhere on the page. Message avatars link to their sender, so a group where that friend had written passed as the friend's own chat. The friend got nothing, History said sent, and no retry followed. A friend's chat is now recognized only by the profile link in the chat header.
+
 ## [1.6.0] - 2026-12-06
 
 Button animations. Every button now moves like the buttons in the Android 17 quick settings, and the rest of the interface picks up the motion of the AZenith manager app. Today and the run notification also agree again on what is waiting to be sent. No screens or features were added or removed, and which chats a run sends to, and how it sends them, is unchanged.

@@ -1,6 +1,6 @@
 // Fake TikTok DM page that runs tiktok_automation.js under a virtual clock. Covers the 1.3.0 bugs:
 // two messages in one bubble, a stale script typing after the app moved on, and success reported
-// for a message that was never sent.
+// for a message that was never sent. Also a direct message going into a group chat.
 // Usage: node automation.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
@@ -97,6 +97,8 @@ function makePage(opts) {
       const a = d.createElement('a'); a.setAttribute('href', '/@' + c.username); a.textContent = c.name; header.appendChild(a);
     }
     thread.innerHTML = '';
+    // Every incoming group message has the sender's avatar, linking to that member's profile.
+    (c.members || []).forEach(m => { const a = d.createElement('a'); a.setAttribute('href', '/@' + m); thread.appendChild(a); });
     state.sent[i].forEach(t => { const p = d.createElement('p'); p.textContent = t; thread.appendChild(p); });
     box.textContent = state.drafts[i];
   }
@@ -118,7 +120,7 @@ function makePage(opts) {
   function inject(token, user, msg, isGroup) {
     w.eval((token === null ? '' : "window.__streakToken='" + token + "';") + render(user, msg, isGroup));
   }
-  return { w, d, state, advance, inject, chats, get now() { return now; } };
+  return { w, d, state, advance, inject, openChat, chats, get now() { return now; } };
 }
 
 const results = [];
@@ -244,6 +246,43 @@ const people = () => [
   p.inject('t11', "squad's chat", 'x', true);
   p.advance(60000);
   check('11 apostrophe name: failure reported', p.state.results.length === 1 && !p.state.results[0].ok, p.state.results);
+}
+
+// A group above the friend in the list, where that friend has written. The friend's row shows the
+// nickname, not the @username, so every chat is opened from the top.
+const groupAbove = () => [
+  { name: 'grup kelas', isGroup: true, members: ['someone', 'galan789'] },
+  { name: 'grup lain', isGroup: true, members: ['galan789'] },
+  { username: 'galan789', name: 'Fannntzy' },
+];
+
+// 12. A DM target must never match a group because a member's avatar links to that person
+{
+  const p = makePage({ chats: groupAbove() });
+  p.inject('t12', 'galan789', 'kuy api', false);
+  p.advance(200000);
+  check('12 no group got the direct message', p.state.sent[0].length === 0 && p.state.sent[1].length === 0, p.state.sent);
+  check('12 the friend got it', JSON.stringify(p.state.sent[2]) === '["kuy api"]', p.state.sent);
+  check('12 success reported once', p.state.results.length === 1 && p.state.results[0].ok, p.state.results);
+}
+
+// 13. Same, when a group is still open from the chat before
+{
+  const p = makePage({ chats: groupAbove() });
+  p.openChat(1);
+  p.inject('t13', 'galan789', 'kuy api', false);
+  p.advance(200000);
+  check('13 open group got nothing', p.state.sent[1].length === 0, p.state.sent);
+  check('13 the friend got it', JSON.stringify(p.state.sent[2]) === '["kuy api"]', p.state.sent);
+}
+
+// 14. Friend with no DM in the list, only shared groups: report not found, send nothing
+{
+  const p = makePage({ chats: groupAbove().slice(0, 2) });
+  p.inject('t14', 'galan789', 'kuy api', false);
+  p.advance(200000);
+  check('14 not found reported', p.state.results.length === 1 && /^User not found in chat list/.test(p.state.results[0].err), p.state.results);
+  check('14 nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent);
 }
 
 const failed = results.filter(r => !r.ok).length;

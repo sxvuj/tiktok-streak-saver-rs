@@ -530,57 +530,23 @@
 
     // ── Username Detection ───────────────────────────────────────────────────
 
+    // The @username of the open chat, taken only from the chat header. A direct message has a
+    // profile link there and a group does not (see detect_groups.js). Never look elsewhere on the
+    // page: message avatars link to their sender, so in a group any member's link would make the
+    // group pass as that person's direct message.
     var findCurrentChatUsername = function () {
-        var chatHeader = document.querySelector('[data-e2e="chat-header"]') ||
-            document.querySelector('[class*="ChatHeader"]') ||
-            document.querySelector('[class*="chatHeader"]') ||
-            document.querySelector('[class*="DivChatHeader"]');
-
-        if (chatHeader) {
-            var headerLink = chatHeader.querySelector('a[href*="/@"]');
-            if (headerLink) {
-                var href = headerLink.getAttribute('href') || '';
-                var match = href.match(/\/@([^\/?#]+)/);
-                return match ? match[1] : '';
-            }
-            log('[HEADER] ChatHeader found but no a[href*="/@"] link inside it');
-        } else {
+        var header = findChatHeader();
+        if (!header) {
             log('[HEADER] No ChatHeader element found on page');
+            return '';
         }
-
-        // Fallback: any profile link in the chat panel area
-        var links = document.querySelectorAll('[class*="StyledLink"]');
-        for (var i = 0; i < links.length; i++) {
-            var link = links[i];
-            var parent = link.closest('[data-e2e]');
-            var parentAttr = parent ? parent.getAttribute('data-e2e') : '';
-
-            if (!parentAttr || parentAttr === 'chat-header') {
-                var href = link.getAttribute('href') || '';
-                var match = href.match(/\/@([^\/?#]+)/);
-                if (match && match[1]) {
-                    return match[1];
-                }
-            }
+        var headerLink = header.querySelector('a[href*="/@"]');
+        if (!headerLink) {
+            log('[HEADER] No profile link in the chat header (a group, or still loading)');
+            return '';
         }
-
-        // Last resort: any a[href*="/@"] in the chat panel (right side), not in nav or chat list
-        var allProfileLinks = document.querySelectorAll('a[href*="/@"]');
-        for (var j = 0; j < allProfileLinks.length; j++) {
-            var pLink = allProfileLinks[j];
-            // Skip links inside the chat list sidebar
-            if (pLink.closest('[data-e2e*="conversation-item"]') || pLink.closest('[data-e2e*="chat-list"]') || pLink.closest('[data-e2e*="dm-new-conversation"]')) continue;
-            // Skip links in the nav bar (these are the logged-in user's own profile)
-            if (pLink.closest('[data-e2e*="nav-"]') || pLink.closest('[data-e2e="profile-icon"]') || pLink.closest('nav')) continue;
-            var href = pLink.getAttribute('href') || '';
-            var match = href.match(/\/@([^\/?#]+)/);
-            if (match && match[1]) {
-                log('[HEADER] Found username via last-resort profile link: ' + match[1]);
-                return match[1];
-            }
-        }
-
-        return '';
+        var match = (headerLink.getAttribute('href') || '').match(/\/@([^\/?#]+)/);
+        return match ? match[1] : '';
     };
 
     var isTargetUser = function (currentName) {
