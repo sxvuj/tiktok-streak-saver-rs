@@ -79,8 +79,16 @@ function makePage(opts) {
   function doSend() {
     const t = box.textContent;
     if (!t || state.open < 0) return;
+    // previewOnly: the box empties and only the chat list repeats the text.
+    if (opts.previewOnly) {
+      setBox('');
+      list.children[state.open].querySelector('span').textContent = t;
+      return;
+    }
     state.sent[state.open].push(t);
     const p = d.createElement('p'); p.textContent = t; thread.appendChild(p);
+    // emojiImages: the bubble is split into spans and the emoji is an image without text.
+    if (opts.emojiImages) p.innerHTML = '<span>api </span><span>nyala</span><img>';
     // slowClear: the bubble shows at once but the box only empties much later (slow phone).
     if (opts.slowClear) w.setTimeout(() => setBox(''), opts.slowClear); else setBox('');
   }
@@ -107,6 +115,7 @@ function makePage(opts) {
     const el = d.createElement('div');
     el.setAttribute('data-e2e', 'conversation-item');
     el.textContent = c.name;
+    el.appendChild(d.createElement('span'));
     el.addEventListener('click', () => w.setTimeout(() => openChat(i), 300));
     list.appendChild(el);
   });
@@ -283,6 +292,28 @@ const groupAbove = () => [
   p.advance(200000);
   check('14 not found reported', p.state.results.length === 1 && /^User not found in chat list/.test(p.state.results[0].err), p.state.results);
   check('14 nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent);
+}
+
+// 15-18. The log-only check says where the message was seen and never changes the result
+const seen = p => p.state.log.some(l => l.includes('[CHECK] The message shows in the open chat'));
+const notSeen = p => p.state.log.some(l => l.includes('[CHECK] The message was NOT seen'));
+[
+  ['15 normal send', {}, 'kuy api', seen],
+  ['16 only the chat list shows it', { previewOnly: true }, 'kuy api', notSeen],
+  ['17 split bubble with emoji image', { emojiImages: true }, 'api nyala \u{1F525}', seen],
+].forEach(([name, opts, text, expected]) => {
+  const p = makePage(Object.assign({ chats: people() }, opts));
+  p.inject('c', 'dea', text, false);
+  p.advance(120000);
+  check(name + ': logged correctly', expected(p), p.state.log.filter(l => /CHECK|VERIFY/.test(l)));
+  check(name + ': still reported once as sent', p.state.results.length === 1 && p.state.results[0].ok, p.state.results);
+});
+{
+  const p = makePage({ chats: people() });
+  p.state.sent[2].push('kuy api');
+  p.inject('c18', 'dea', 'kuy api', false);
+  p.advance(120000);
+  check('18 same text already in the chat: the new copy is seen', seen(p), p.state.log.filter(l => /CHECK|VERIFY/.test(l)));
 }
 
 const failed = results.filter(r => !r.ok).length;

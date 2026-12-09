@@ -65,7 +65,7 @@
 
 ## Overview
 
-**Streak Saver RS** sends a short message to the TikTok friends and group chats you choose, on a schedule, so a forgotten day never breaks a streak. You sign in to TikTok once inside the app; after that a **background run** opens TikTok messages in a hidden WebView, finds each chat and sends the message, even while your phone sits in your pocket.
+**Streak Saver RS** sends a short message to the TikTok friends and group chats you choose, on a schedule, so a forgotten day is much less likely to break a streak. You sign in to TikTok once inside the app; after that a **background run** opens TikTok messages in a hidden WebView, finds each chat and sends the message, even while your phone sits in your pocket.
 
 All scheduling and decision logic (who is due, retries, the three-strikes rule, history, the message deck) lives in a **Rust core**. The Android app is a thin **Kotlin and Jetpack Compose** shell around it, designed after the Fitbit (Google Health) app: rounded Google Sans Flex text, big gauges, pill buttons and spring motion.
 
@@ -121,10 +121,13 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 ## 🚀 How to Keep a Streak Going
 
 1. Open **Settings**, tap **Log in to TikTok** on the session card and sign in once in the in-app browser.
-2. Go to **Friends** and add your streak chats with **+ Add friend** / **+ Add group** (use the exact @username, or the group name), or import a list from the **⋮ menu**.
+2. Go to **Friends** and add your streak chats with **+ Add friend** / **+ Add group** (use the exact @username, or the group name), or import a list from the **⋮ menu**. If TikTok shows a different nickname for a friend, enter it in **Display name**: the run then finds that chat much faster.
 3. In **Settings > Automation**, switch on **Background automation**, then pick an interval or **Send at a fixed time**.
 4. Optional: open **Settings > Messages > Edit messages** and choose **Random list** so every chat gets a different message.
 5. Tap **Run now** on **Today** once to watch a run and make sure everything works.
+
+> [!IMPORTANT]
+> **"Sent" is what TikTok's web page showed, not a receipt from TikTok.** The app cannot ask TikTok's servers whether a message arrived. For a streak you really care about, look at the chat in TikTok now and then. A friend who changes their @username is no longer found: update the name under **Friends**.
 
 > [!TIP]
 > Phones with aggressive battery savers (Xiaomi, Oppo, vivo, Huawei, LG with custom ROMs) kill background apps. Allow the three shortcuts under **Settings > Reliability**: *Battery optimization*, *Exact alarms* and *Notifications*. Without exact alarms, Android 12 and newer may refuse to start a background run at all, and the run is then listed as skipped.
@@ -136,6 +139,7 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 ### Where to find it
 - **Settings > Diagnostics > Live log > Open.** The log grows out of the button as a popup and follows new lines. Filter to warnings and errors, **Copy** it or **Clear** it.
 - It shows the lines from the run service, the scheduler and the TikTok page script, colored by level.
+- After each send, a `[CHECK]` line says whether the message was seen in the open chat. It is information only and does not change what History records.
 
 ### Sending logs
 1. Open **Settings > Diagnostics** (or the live log popup) and tap **Send logs**.
@@ -209,6 +213,7 @@ Alarm fires (or you tap Run now)
    -> a headless WebView loads tiktok.com/messages
    -> for each chat: inject the page script, report the result back to RunSession
       (retries, counters and the three-strikes rule are handled in Rust)
+   -> after the last message, TikTok stays open 15 more seconds so the upload can finish
    -> RunSession writes the history entry
    -> the next alarm is always armed (interval, fixed time, or a 1 hour retry after errors)
 ```
@@ -341,7 +346,7 @@ Tag builds refuse to run without the signing secrets. Branch and pull request bu
 | **Language** | C# on .NET MAUI | Rust core with a Kotlin and Compose shell |
 | **App id** | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
 | **App name** | Streak Saver | Streak Saver RS |
-| **Version** | 2.2.0 | started at 1.0.0 (now 1.6.1) |
+| **Version** | 2.2.0 | started at 1.0.0 (now 1.6.2) |
 | **Platforms** | Android, experimental iOS | Android |
 | **Update source** | Jon2G releases | this repository's releases |
 

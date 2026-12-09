@@ -3,6 +3,19 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.2] - 2026-12-09
+
+A fix for the last message of a run getting lost although History said it was sent.
+
+### Fixed
+- **The last or only message of a run could be cut off.** TikTok was closed as soon as that chat reported "sent", about a second after send was pressed. In the reported case History listed a message that never arrived, and closing this early is the most likely reason. TikTok now stays open 15 more seconds before the run ends.
+
+### Added
+- **A `[CHECK]` line in the log for every send,** saying whether the message was seen in the open chat and not only somewhere on the page, such as the chat list preview. It changes nothing about what counts as sent. It collects the evidence needed before the app can rely on that check.
+
+### Known limits
+- The app reads TikTok's web page and cannot ask TikTok whether a message arrived. For a streak that matters, look at the chat.
+
 ## [1.6.1] - 2026-12-08
 
 A fix for a friend's direct message going into a group chat.
