@@ -22,7 +22,7 @@ entry="$(awk -v v="$VERSION" '
 human_size() {
   local bytes
   bytes="$(stat -c %s "$1" 2>/dev/null || echo 0)"
-  awk -v b="$bytes" 'BEGIN { if (b >= 1048576) printf "%.1f MB", b / 1048576; else printf "%.0f KB", b / 1024 }'
+  awk -v b="$bytes" 'BEGIN { if (b >= 1048576) printf "%.1f MB", b / 1048576; else if (b >= 1024) printf "%.0f KB", b / 1024; else printf "%d bytes", b }'
 }
 
 apk="$(ls "$DIST"/*.apk 2>/dev/null | head -n1 || true)"
