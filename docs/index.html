@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Streak Saver RS: keep your TikTok streaks alive</title>
+<meta name="description" content="Streak Saver RS keeps your TikTok streaks alive on a schedule. A Rust core, a rounded Material 3 Android app, no root. Open source, MIT license.">
+<link rel="canonical" href="https://sxvuj.github.io/tiktok-streak-saver-rs/">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Streak Saver RS">
+<meta property="og:title" content="Streak Saver RS: keep your TikTok streaks alive">
+<meta property="og:description" content="Streak Saver RS keeps your TikTok streaks alive on a schedule. A Rust core, a rounded Material 3 Android app, no root. Open source, MIT license.">
+<meta property="og:url" content="https://sxvuj.github.io/tiktok-streak-saver-rs/">
+<meta property="og:image" content="https://sxvuj.github.io/tiktok-streak-saver-rs/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Streak Saver RS app screens on a dark dot grid">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Streak Saver RS: keep your TikTok streaks alive">
+<meta name="twitter:description" content="Streak Saver RS keeps your TikTok streaks alive on a schedule. A Rust core, a rounded Material 3 Android app, no root. Open source, MIT license.">
+<meta name="twitter:image" content="https://sxvuj.github.io/tiktok-streak-saver-rs/assets/social.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+/* Layout: charcoal dot-grid page, full-bleed pastel panels, black phone tiles, mono accordions, one yellow action color */
+:root{
+  --bg:#1a1a1a; --ink:#ffffff; --ink-2:#d0d0d0; --ink-3:#9d9d9d; --line:#3a3a3a;
+  --black:#050505; --panel:#111111; --dot:#474747; --yellow:#ffc800; --yellow-ink:#111111;
+  --serif:"Instrument Serif","Iowan Old Style","Times New Roman",serif;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --dotm:"Doto Round","Geist Mono",ui-monospace,monospace;
+  --r:6px;
+  --gx-l:max(16px,env(safe-area-inset-left,0px));
+  --gx-r:max(16px,env(safe-area-inset-right,0px));
+  color-scheme:dark;
+}
+@font-face{font-family:"Doto Round";font-style:normal;font-weight:400 900;font-display:swap;src:url(data:font/woff2;base64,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) format("woff2")}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  background-color:var(--bg);
+  background-image:radial-gradient(circle at 50% 50%,var(--dot) 1px,transparent 1.5px);
+  background-size:28px 28px;
+  color:var(--ink);
+  font:400 16px/1.55 var(--sans);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+a{color:inherit}
+img{display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:3px;border-radius:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.wrap{max-width:1240px;margin:0 auto;padding-left:var(--gx-l);padding-right:var(--gx-r)}
+.narrow{max-width:790px;margin:0 auto;padding-left:var(--gx-l);padding-right:var(--gx-r)}
+section{scroll-margin-top:88px}
+.sec{padding-block:clamp(56px,9vw,120px)}
+
+/* type */
+.serif{font-family:var(--serif);font-weight:400;letter-spacing:-.012em}
+h1,h2,h3,h4{margin:0;font-weight:400}
+h1{font:400 clamp(46px,7.4vw,88px)/.96 var(--serif);letter-spacing:-.022em;text-wrap:balance}
+h2{font:400 clamp(32px,4.6vw,54px)/1.04 var(--serif);letter-spacing:-.016em;text-wrap:balance}
+h3{font:400 clamp(21px,2.1vw,26px)/1.15 var(--serif);letter-spacing:-.006em}
+.sub{color:var(--ink-2);font-size:clamp(15px,1.4vw,17px);max-width:62ch;margin:14px 0 0;text-wrap:pretty}
+.mono{font-family:var(--mono)}
+.label{font:500 12px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase}
+.dm{font-family:var(--dotm);font-weight:700;text-transform:uppercase;letter-spacing:.03em;line-height:1}
+.muted{color:var(--ink-3)}
+
+/* pixel icons */
+.px{display:inline-block;flex:none;fill:currentColor;vertical-align:middle}
+.px-chev{width:20px;height:12px}
+.px-arr{width:14px;height:14px}
+.px-dl{width:13px;height:15px}
+.px-menu{width:21px;height:9px}
+.px-x{width:15px;height:15px}
+.px-check{width:15px;height:11px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:44px;padding:0 18px;border-radius:4px;font:500 13px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:transform .18s ease,background-color .18s ease,border-color .18s ease}
+.btn-y{background:var(--yellow);color:var(--yellow-ink)}
+.btn-y:hover{background:#ffd633}
+.btn-g{border:1px solid #5a5a5a;color:var(--ink)}
+.btn-g:hover{border-color:#fff}
+.btn:active{transform:scale(.97)}
+
+/* promo strip + header */
+.top{max-width:720px;margin:0 auto;padding-left:var(--gx-l);padding-right:var(--gx-r)}
+.promo{display:block;margin-top:10px;padding:10px 12px;background:var(--yellow);color:var(--yellow-ink);border-radius:4px;text-align:center;font:500 12px/1.2 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.promo span{text-decoration:underline;text-underline-offset:3px}
+.bar-wrap{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:50;padding-top:6px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:54px;padding:0 8px 0 18px;border-radius:5px;background:rgba(62,58,48,.74);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
+.mark{font-family:var(--dotm);font-weight:800;font-size:21px;letter-spacing:.06em;text-decoration:none;text-transform:uppercase;white-space:nowrap}
+.bar-icons{display:flex;align-items:center}
+.ibtn{display:grid;place-items:center;width:44px;height:44px;border-radius:4px;text-decoration:none}
+.ibtn:hover{background:rgba(255,255,255,.08)}
+.ibtn svg.gh{width:20px;height:20px;fill:currentColor}
+
+/* menu overlay */
+.menu{position:fixed;inset:0;z-index:80;background:#000;background-image:radial-gradient(circle at 50% 50%,#3a3a3a 1px,transparent 1.5px);background-size:28px 28px;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--gx-r) calc(env(safe-area-inset-bottom,0px) + 24px) var(--gx-l)}
+.menu-in{max-width:720px;margin:0 auto;min-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.menu-head{display:flex;align-items:center;justify-content:space-between;height:54px}
+.menu-list{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35em;padding:40px 0;font-size:clamp(34px,8vw,64px);text-align:center}
+.menu-list a{text-decoration:none;color:#fff}
+.menu-list a:hover{color:var(--yellow)}
+
+/* aurora panels */
+.aurora{position:relative;overflow:hidden;isolation:isolate;background:
+  radial-gradient(55% 75% at 8% 18%,#b4e29a 0,transparent 62%),
+  radial-gradient(50% 70% at 92% 12%,#c5b1ef 0,transparent 64%),
+  radial-gradient(55% 70% at 78% 100%,#f8c6a6 0,transparent 62%),
+  radial-gradient(60% 70% at 18% 100%,#b2ccf7 0,transparent 62%),#dde2d6}
+.aurora::before{content:"";position:absolute;inset:0;z-index:0;background:radial-gradient(rgba(255,255,255,.75) 1px,transparent 1.6px) 0 0/14px 14px;opacity:.5;pointer-events:none}
+.aurora::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.16;mix-blend-mode:soft-light;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.aurora>*{position:relative;z-index:1}
+.g-blue{background:linear-gradient(155deg,#bcd3f8 0%,#aee4d7 100%)}
+.g-peach{background:linear-gradient(155deg,#ffcfae 0%,#ffe27c 100%)}
+.g-lilac{background:linear-gradient(155deg,#cdbef3 0%,#f6c1da 100%)}
+.g-mint{background:linear-gradient(155deg,#b4e5c1 0%,#dbeeb2 100%)}
+.g-teal{background:linear-gradient(155deg,#245a60 0%,#10343a 100%)}
+.g-sky{background:linear-gradient(180deg,#86a0c8 0%,#6a86b3 55%,#5b77a4 100%)}
+.g-dusk{background:linear-gradient(155deg,#d9c8f3 0%,#b6c9f4 100%)}
+
+/* phone frame */
+.phone{--w:240px;width:var(--w);border-radius:calc(var(--w)*.15);padding:calc(var(--w)*.026);background:#0a0a0a;box-shadow:0 0 0 1px #2c2c2c inset,0 24px 60px rgba(0,0,0,.35);flex:none}
+.phone img{width:100%;height:auto;aspect-ratio:540/1200;object-fit:cover;border-radius:calc(var(--w)*.125);background:#222}
+
+/* hero */
+.hero{padding-top:clamp(40px,7vw,84px);text-align:center}
+.hero .lede{margin:20px auto 0;max-width:46ch;color:var(--ink-2);font-size:clamp(16px,1.7vw,19px);text-wrap:balance}
+.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:28px}
+.hero .meta{margin-top:18px;color:var(--ink-3)}
+.stage{margin-top:clamp(36px,6vw,64px);height:clamp(430px,57vw,800px)}
+.stage-text{position:absolute;left:0;right:0;top:clamp(26px,4.4vw,60px);text-align:center;color:#fff;font-size:clamp(34px,8.2vw,122px);white-space:nowrap;text-shadow:0 2px 24px rgba(120,110,170,.25)}
+.stage-phones{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;padding-inline:0}
+.stage-phones .p-c{--w:clamp(190px,23vw,318px);position:relative;z-index:2;margin-bottom:calc(var(--w)*-.2)}
+.stage-phones .p-l,.stage-phones .p-r{--w:clamp(150px,18vw,262px);margin-bottom:calc(var(--w)*-.34)}
+.stage-phones .p-l{margin-right:clamp(-48px,-3.5vw,-14px)}
+.stage-phones .p-r{margin-left:clamp(-48px,-3.5vw,-14px)}
+
+/* captions + tiles */
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:clamp(24px,4vw,44px)}
+.head-text{min-width:0;max-width:760px}
+.tile{position:relative;overflow:hidden;border-radius:var(--r);isolation:isolate}
+.tile.black{background:var(--black)}
+.cap{padding-top:16px;min-width:0}
+.cap p{margin:8px 0 0;color:var(--ink-3);font-size:14.5px;max-width:60ch;text-wrap:pretty}
+.stack{display:grid;gap:clamp(28px,4vw,48px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,32px)}
+.two>*{min-width:0}
+.tag{position:absolute;top:14px;left:14px;z-index:3;padding:5px 8px;border-radius:3px;background:rgba(0,0,0,.45);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+
+.t-today{height:clamp(440px,52vw,640px);display:flex;justify-content:center;align-items:flex-start;padding-top:clamp(28px,4vw,52px);background:radial-gradient(42% 55% at 50% 62%,rgba(125,140,255,.30),transparent 70%),var(--black)}
+.t-today .phone{--w:clamp(230px,28vw,340px)}
+
+/* color tile */
+.t-color{height:clamp(470px,40vw,560px);display:grid;place-items:center;padding:20px;background:#000}
+.dialog{width:min(100%,430px);border-radius:18px;background:#1f1f21;padding:18px;display:grid;gap:14px;box-shadow:0 0 0 1px #2e2e31 inset}
+.dialog .dh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dialog .dh b{font:600 20px/1 var(--sans)}
+.mini{--acc:#2b63db;border-radius:14px;background:#2a2a2d;padding:14px 16px;display:flex;align-items:center;gap:16px}
+.mini svg{width:92px;height:92px;flex:none}
+.mini .trk{stroke:rgba(255,255,255,.14)}
+.mini .val{stroke:var(--acc);transition:stroke .25s ease}
+.mini .big{font:700 30px/1 var(--sans);fill:#fff}
+.mini .small{font:500 10px/1 var(--sans);fill:#bdbdc4}
+.mini-t{min-width:0}
+.mini-t p{margin:0 0 10px;font-size:13px;color:#cfcfd6}
+.pill{display:inline-flex;align-items:center;min-height:36px;padding:0 18px;border-radius:999px;font:600 14px/1 var(--sans);background:var(--acc);color:#fff;transition:background-color .25s ease}
+.sys{display:flex;align-items:center;gap:12px;font-size:13px;color:#cfcfd6;line-height:1.3}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.sw{position:relative;aspect-ratio:1;min-height:44px;border-radius:50%;background:var(--c);display:grid;place-items:center;transition:transform .18s ease,border-radius .25s ease;box-shadow:0 0 0 1px rgba(255,255,255,.12) inset}
+.sw:hover{transform:scale(1.06)}
+.sw[aria-pressed="true"]{border-radius:30%;box-shadow:0 0 0 2px #1f1f21,0 0 0 4px #fff}
+.sw .px-check{width:24px;height:17px;color:#fff;opacity:0}
+.sw[aria-pressed="true"] .px-check{opacity:1}
+.sw-sys{background:conic-gradient(#b4e29a,#c5b1ef,#f8c6a6,#b2ccf7,#b4e29a)}
+.cname{font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#cfcfd6}
+
+/* rhythm tile */
+.t-rhythm{height:clamp(470px,40vw,560px);padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+.dline{display:grid;gap:.3em;justify-items:start;font-size:clamp(28px,4.4vw,54px);text-shadow:0 1px 20px rgba(60,80,120,.25)}
+.dline>div{display:flex;align-items:center;gap:.4em;flex-wrap:wrap}
+.ring{display:inline-block;padding:.12em .3em .1em;border:.07em solid #fff;border-radius:999px}
+.rhythm-ctl{display:grid;gap:10px}
+.rhythm-ctl .row{display:flex;justify-content:space-between;color:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(255,255,255,.55)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(255,255,255,.55)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+
+/* rail */
+.rail-btns{display:flex;gap:8px}
+.rbtn{display:grid;place-items:center;width:46px;height:46px;border:1px solid #5a5a5a;border-radius:4px;transition:border-color .18s ease,background-color .18s ease}
+.rbtn:hover{border-color:#fff;background:rgba(255,255,255,.06)}
+.rail{display:flex;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-bottom:18px;scrollbar-width:thin;scrollbar-color:#555 transparent}
+.rail:focus-visible{outline-offset:-2px}
+.rail>article{flex:0 0 min(400px,80vw);scroll-snap-align:start;min-width:0}
+.media{height:440px;display:flex;justify-content:center;align-items:flex-start;padding-top:34px}
+.media .phone{--w:236px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stats>article{min-width:0}
+.stat{height:250px;padding:20px;display:flex;flex-direction:column;justify-content:space-between}
+.stat .dm{font-size:clamp(54px,6.4vw,90px);color:#fff;text-shadow:0 1px 18px rgba(70,70,110,.25)}
+.stat .label{color:rgba(20,20,30,.78)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;list-style:none;margin:0;padding:0}
+.steps>li{min-width:0}
+.step-media{height:360px;background:var(--black);display:flex;justify-content:center;align-items:flex-start;padding-top:70px}
+.step-media .phone{--w:190px}
+.step-n{position:absolute;top:14px;left:16px;z-index:2;font-size:44px;color:#fff}
+
+/* accordions */
+.acc{border-top:1px solid var(--line)}
+.acc:last-of-type{border-bottom:1px solid var(--line)}
+.acc>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:58px;padding:14px 2px;cursor:pointer;font:400 16px/1.3 var(--mono);color:var(--ink)}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary:hover{color:var(--yellow)}
+.acc[open]>summary .px-chev{transform:rotate(180deg)}
+.acc .px-chev{transition:transform .2s ease}
+.acc-body{padding:4px 2px 26px;color:var(--ink-3);font-size:15px;display:grid;gap:14px}
+.acc-body p{margin:0;max-width:66ch;text-wrap:pretty}
+.acc-body a{color:var(--ink);text-underline-offset:3px}
+.acc-body ol,.acc-body ul{margin:0;padding-left:20px;display:grid;gap:8px;max-width:66ch}
+.acc-body code{font:500 13px/1.4 var(--mono);color:var(--ink-2)}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl table{width:100%;min-width:560px;border-collapse:collapse;font-size:14.5px}
+.tbl th,.tbl td{text-align:left;padding:7px 18px 7px 0;vertical-align:top;font-weight:400}
+.tbl th{color:var(--ink-3)}
+.tbl td{color:var(--ink-3)}
+.tbl td:first-child{color:var(--ink-3)}
+.tbl td:last-child{color:var(--ink-2)}
+.kv{display:grid;grid-template-columns:minmax(110px,170px) 1fr;gap:10px 18px;margin:0;font-size:14.5px}
+.kv dt{color:var(--ink-3)}
+.kv dd{margin:0;color:var(--ink-2)}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 14px;border-radius:4px;background:var(--panel);overflow:hidden}
+.codebox code{overflow-x:auto;white-space:nowrap;min-width:0}
+.copy{flex:none;min-height:44px;padding:0 12px;border:1px solid #3d3d3d;border-radius:4px;font:500 11px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase}
+.copy:hover{border-color:#fff}
+
+/* download */
+.dl{background:var(--black);border-radius:var(--r);display:grid;grid-template-columns:1.1fr .9fr;overflow:hidden;min-height:560px}
+.dl-text{padding:clamp(24px,4vw,52px);display:flex;flex-direction:column;gap:18px;justify-content:center;min-width:0}
+.dl-text h3.sv{font-size:clamp(22px,2.4vw,30px)}
+.dl-text p{margin:0;color:var(--ink-2);max-width:48ch}
+.facts{display:grid;gap:0;margin:6px 0 0;border-top:1px solid #262626;max-width:460px}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #262626;font:400 12px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.facts dt{color:var(--ink-3)}
+.facts dd{margin:0;color:var(--ink);text-align:right;overflow-wrap:anywhere}
+.dl-art{position:relative;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding-top:48px;background:radial-gradient(60% 55% at 50% 60%,rgba(150,120,230,.28),transparent 70%)}
+.dl-art .phone{--w:clamp(230px,24vw,300px)}
+
+/* privacy */
+.priv{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(28px,5vw,72px);align-items:start}
+.priv>*{min-width:0}
+.prow{display:flex;align-items:center;gap:14px;min-height:52px;padding:12px 14px;border-radius:4px;background:var(--panel);font:400 12.5px/1.4 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.prow .px{color:var(--yellow)}
+.plist{display:grid;gap:6px}
+.pnote{margin:14px 0 0;color:var(--ink-3);font-size:14px;max-width:56ch}
+
+/* footer */
+footer{padding:clamp(56px,9vw,120px) 0 28px;background:#000;background-image:radial-gradient(circle at 50% 50%,#383838 1px,transparent 1.5px);background-size:28px 28px}
+.f-nav{display:flex;flex-direction:column;align-items:center;gap:.3em;font-size:clamp(30px,6vw,60px);text-align:center}
+.f-nav a{text-decoration:none}
+.f-nav a:hover{color:var(--yellow)}
+.f-list{max-width:400px;margin:clamp(40px,6vw,64px) auto 0;display:grid;gap:6px}
+.f-btn{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 14px;border-radius:4px;background:var(--panel);font:400 11.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:left;width:100%}
+.f-btn:hover{background:#1c1c1c}
+.legal{max-width:640px;margin:44px auto 0;text-align:center;color:var(--ink-3);font-size:13px;line-height:1.6}
+.legal p{margin:0 0 10px;text-wrap:pretty}
+.legal a{color:var(--ink-2);text-underline-offset:3px}
+.f-bottom{margin-top:clamp(60px,10vw,120px);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;font:400 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.f-bottom nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.f-bottom a{text-decoration:none}
+.f-bottom a:hover{color:var(--yellow)}
+
+/* responsive */
+@media (max-width:1000px){
+  .stats,.steps{grid-template-columns:repeat(2,1fr)}
+  .dl{grid-template-columns:1fr}
+  .dl-art{min-height:420px}
+}
+@media (max-width:820px){
+  .two,.priv{grid-template-columns:1fr}
+  .t-color,.t-rhythm{height:auto;min-height:440px}
+  .head{align-items:flex-start;flex-direction:column}
+  .rail-btns{display:none}
+}
+@media (max-width:560px){
+  .stats,.steps{grid-template-columns:1fr}
+  .stat{height:190px}
+  .tbl table{min-width:0;table-layout:fixed;font-size:13px}
+  .tbl th,.tbl td{padding-right:10px;overflow-wrap:anywhere}
+  .kv{grid-template-columns:1fr;gap:2px 0}
+  .kv dd{margin-bottom:10px}
+  .bar{padding-left:14px}
+  .mark{font-size:18px}
+  .mini{flex-direction:column;align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="px-chev-d" viewBox="0 0 5 3"><circle cx="0.5" cy="0.5" r=".4"/><circle cx="4.5" cy="0.5" r=".4"/><circle cx="1.5" cy="1.5" r=".4"/><circle cx="3.5" cy="1.5" r=".4"/><circle cx="2.5" cy="2.5" r=".4"/></symbol><symbol id="px-arr-r" viewBox="0 0 7 7"><circle cx="3.5" cy="0.5" r=".4"/><circle cx="4.5" cy="1.5" r=".4"/><circle cx="5.5" cy="2.5" r=".4"/><circle cx="0.5" cy="3.5" r=".4"/><circle cx="1.5" cy="3.5" r=".4"/><circle cx="2.5" cy="3.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="4.5" cy="3.5" r=".4"/><circle cx="5.5" cy="3.5" r=".4"/><circle cx="6.5" cy="3.5" r=".4"/><circle cx="5.5" cy="4.5" r=".4"/><circle cx="4.5" cy="5.5" r=".4"/><circle cx="3.5" cy="6.5" r=".4"/></symbol><symbol id="px-arr-l" viewBox="0 0 7 7"><circle cx="3.5" cy="0.5" r=".4"/><circle cx="2.5" cy="1.5" r=".4"/><circle cx="1.5" cy="2.5" r=".4"/><circle cx="0.5" cy="3.5" r=".4"/><circle cx="1.5" cy="3.5" r=".4"/><circle cx="2.5" cy="3.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="4.5" cy="3.5" r=".4"/><circle cx="5.5" cy="3.5" r=".4"/><circle cx="6.5" cy="3.5" r=".4"/><circle cx="1.5" cy="4.5" r=".4"/><circle cx="2.5" cy="5.5" r=".4"/><circle cx="3.5" cy="6.5" r=".4"/></symbol><symbol id="px-ne" viewBox="0 0 7 7"><circle cx="3.5" cy="0.5" r=".4"/><circle cx="4.5" cy="0.5" r=".4"/><circle cx="5.5" cy="0.5" r=".4"/><circle cx="6.5" cy="0.5" r=".4"/><circle cx="5.5" cy="1.5" r=".4"/><circle cx="6.5" cy="1.5" r=".4"/><circle cx="4.5" cy="2.5" r=".4"/><circle cx="6.5" cy="2.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="6.5" cy="3.5" r=".4"/><circle cx="2.5" cy="4.5" r=".4"/><circle cx="1.5" cy="5.5" r=".4"/><circle cx="0.5" cy="6.5" r=".4"/></symbol><symbol id="px-dl" viewBox="0 0 7 8"><circle cx="3.5" cy="0.5" r=".4"/><circle cx="3.5" cy="1.5" r=".4"/><circle cx="3.5" cy="2.5" r=".4"/><circle cx="0.5" cy="3.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="6.5" cy="3.5" r=".4"/><circle cx="1.5" cy="4.5" r=".4"/><circle cx="3.5" cy="4.5" r=".4"/><circle cx="5.5" cy="4.5" r=".4"/><circle cx="2.5" cy="5.5" r=".4"/><circle cx="3.5" cy="5.5" r=".4"/><circle cx="4.5" cy="5.5" r=".4"/><circle cx="3.5" cy="6.5" r=".4"/><circle cx="0.5" cy="7.5" r=".4"/><circle cx="1.5" cy="7.5" r=".4"/><circle cx="2.5" cy="7.5" r=".4"/><circle cx="3.5" cy="7.5" r=".4"/><circle cx="4.5" cy="7.5" r=".4"/><circle cx="5.5" cy="7.5" r=".4"/><circle cx="6.5" cy="7.5" r=".4"/></symbol><symbol id="px-menu" viewBox="0 0 7 3"><circle cx="0.5" cy="0.5" r=".4"/><circle cx="1.5" cy="0.5" r=".4"/><circle cx="2.5" cy="0.5" r=".4"/><circle cx="3.5" cy="0.5" r=".4"/><circle cx="4.5" cy="0.5" r=".4"/><circle cx="5.5" cy="0.5" r=".4"/><circle cx="6.5" cy="0.5" r=".4"/><circle cx="0.5" cy="2.5" r=".4"/><circle cx="1.5" cy="2.5" r=".4"/><circle cx="2.5" cy="2.5" r=".4"/><circle cx="3.5" cy="2.5" r=".4"/><circle cx="4.5" cy="2.5" r=".4"/><circle cx="5.5" cy="2.5" r=".4"/><circle cx="6.5" cy="2.5" r=".4"/></symbol><symbol id="px-x" viewBox="0 0 7 7"><circle cx="0.5" cy="0.5" r=".4"/><circle cx="6.5" cy="0.5" r=".4"/><circle cx="1.5" cy="1.5" r=".4"/><circle cx="5.5" cy="1.5" r=".4"/><circle cx="2.5" cy="2.5" r=".4"/><circle cx="4.5" cy="2.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="2.5" cy="4.5" r=".4"/><circle cx="4.5" cy="4.5" r=".4"/><circle cx="1.5" cy="5.5" r=".4"/><circle cx="5.5" cy="5.5" r=".4"/><circle cx="0.5" cy="6.5" r=".4"/><circle cx="6.5" cy="6.5" r=".4"/></symbol><symbol id="px-check" viewBox="0 0 7 5"><circle cx="6.5" cy="0.5" r=".4"/><circle cx="5.5" cy="1.5" r=".4"/><circle cx="0.5" cy="2.5" r=".4"/><circle cx="4.5" cy="2.5" r=".4"/><circle cx="1.5" cy="3.5" r=".4"/><circle cx="3.5" cy="3.5" r=".4"/><circle cx="2.5" cy="4.5" r=".4"/></symbol><symbol id="i-gh" viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.63 22.41c.57.1.79-.25.79-.55v-2c-3.21.7-3.89-1.37-3.89-1.37a3.06 3.06 0 0 0-1.28-1.69c-1.05-.71.08-.7.08-.7a2.42 2.42 0 0 1 1.77 1.19 2.46 2.46 0 0 0 3.37.96 2.47 2.47 0 0 1 .74-1.55c-2.56-.29-5.26-1.28-5.26-5.69a4.45 4.45 0 0 1 1.19-3.09 4.13 4.13 0 0 1 .11-3.05s.97-.31 3.18 1.18a11 11 0 0 1 5.78 0c2.21-1.49 3.18-1.18 3.18-1.18a4.13 4.13 0 0 1 .11 3.05 4.45 4.45 0 0 1 1.19 3.09c0 4.42-2.7 5.4-5.27 5.69a2.76 2.76 0 0 1 .79 2.14v3.17c0 .31.21.66.8.55A11.5 11.5 0 0 0 12 .5Z"/></symbol></defs></svg>
+
+<div class="top"><a class="promo" href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest" target="_blank" rel="noopener"><span data-i="promo">v1.6.2 is out. Get the APK</span></a></div>
+
+<div class="bar-wrap"><div class="top"><header class="bar">
+  <a class="mark" href="#top" aria-label="Streak Saver RS, top of page">Streak Saver (RS)</a>
+  <div class="bar-icons">
+    <a class="ibtn" href="https://github.com/sxvuj/tiktok-streak-saver-rs" target="_blank" rel="noopener" aria-label="Source code on GitHub"><svg class="gh" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gh"/></svg></a>
+    <a class="ibtn" href="#download" aria-label="Download"><svg class="px px-dl" viewBox="0 0 7 8" aria-hidden="true"><use href="#px-dl"/></svg></a>
+    <button class="ibtn" id="menu-open" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg class="px px-menu" viewBox="0 0 7 3" aria-hidden="true"><use href="#px-menu"/></svg></button>
+  </div>
+</header></div></div>
+
+<div class="menu" id="menu" hidden role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="menu-in">
+    <div class="menu-head">
+      <span class="mark">Streak Saver (RS)</span>
+      <button class="ibtn" id="menu-close" type="button" aria-label="Close menu"><svg class="px px-x" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-x"/></svg></button>
+    </div>
+    <nav class="menu-list dm" aria-label="Sections">
+      <a href="#features" data-i="nav.features">Features</a>
+      <a href="#how" data-i="nav.how">How it works</a>
+      <a href="#install" data-i="nav.install">Install</a>
+      <a href="#privacy" data-i="nav.privacy">Privacy</a>
+      <a href="#faq" data-i="nav.faq">FAQ</a>
+      <a href="#download" data-i="nav.download">Download</a>
+    </nav>
+    <div class="f-list" style="width:100%">
+      <button class="f-btn lang-toggle" type="button"><span><span data-i="lang.label">Language</span>: <span class="lang-now">EN</span></span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap">
+    <h1>Streak Saver RS</h1>
+    <p class="lede" data-i="hero.lede">Keeps your TikTok streaks alive on a schedule. A Rust core, a rounded Material 3 app, no root.</p>
+    <div class="cta">
+      <a class="btn btn-y" href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest" target="_blank" rel="noopener"><span data-i="btn.download">Download APK</span><svg class="px px-dl" viewBox="0 0 7 8" aria-hidden="true"><use href="#px-dl"/></svg></a>
+      <a class="btn btn-g" href="https://github.com/sxvuj/tiktok-streak-saver-rs" target="_blank" rel="noopener"><span data-i="btn.source">Source code</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+    </div>
+    <p class="meta label" data-i="hero.meta">Android 7.0+ · MIT license · Open source</p>
+  </div>
+  <div class="stage aurora">
+    <div class="stage-text dm" aria-hidden="true">Streak Saver RS</div>
+    <div class="stage-phones">
+      <div class="phone p-l"><img src="assets/friends-dark.webp" width="540" height="1200" alt="Friends screen in dark theme with a switch for every chat"></div>
+      <div class="phone p-c"><img src="assets/home.webp" width="540" height="1200" alt="Today screen with a gauge showing 13 of 14 chats turned on and a Run now button"></div>
+      <div class="phone p-r"><img src="assets/history-dark.webp" width="540" height="1200" alt="History screen in dark theme with a 97 percent success gauge and a list of runs"></div>
+    </div>
+  </div>
+</section>
+
+<!-- SET IT ONCE -->
+<section class="sec" id="about">
+  <div class="wrap">
+    <div class="head"><div class="head-text">
+      <h2 data-i="s1.h">Set it once. It keeps going.</h2>
+      <p class="sub" data-i="s1.p">Pick a schedule and your chats. A background run opens TikTok messages in a hidden WebView, finds each chat and sends your message, even while your phone sits in your pocket.</p>
+    </div></div>
+
+    <div class="stack">
+      <div>
+        <div class="tile t-today"><span class="tag label">Example data</span><div class="phone"><img src="assets/home.webp" width="540" height="1200" alt="Today screen: a gauge, Run now button, totals, the next run and the last run" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="t1.h">Today at a glance</h3><p data-i="t1.p">A gauge shows how many chats got their message today. Run now starts a run with live progress, and the next scheduled run is always in view.</p></div>
+      </div>
+
+      <div class="two">
+        <div>
+          <div class="tile t-color">
+            <span class="tag label">Example data</span>
+            <div class="dialog" id="colorpick">
+              <div class="dh"><b>Colors</b><span class="cname" id="cname">Blue</span></div>
+              <div class="mini" id="mini">
+                <svg viewBox="0 0 120 120" role="img" aria-label="Gauge: 13 of 14 chats turned on">
+                  <circle class="trk" cx="60" cy="60" r="48" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="226 301" transform="rotate(135 60 60)"/>
+                  <circle class="val" cx="60" cy="60" r="48" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="210 301" transform="rotate(135 60 60)"/>
+                  <text class="big" x="60" y="64" text-anchor="middle">13</text>
+                  <text class="small" x="60" y="82" text-anchor="middle">of 14 turned on</text>
+                </svg>
+                <div class="mini-t"><p>Pick a swatch to preview the accent.</p><span class="pill">Run now</span></div>
+              </div>
+              <div class="sys"><span>System (Dynamic)<br><span style="color:#9d9da6">Colors from your wallpaper</span></span></div>
+              <div class="swatches" role="group" aria-label="Accent colors">
+                <button class="sw sw-sys" type="button" data-n="System (Dynamic)" data-c="#7a63d4" aria-pressed="false" aria-label="System (Dynamic)"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#2b63db" data-n="Blue" data-c="#2b63db" aria-pressed="true" aria-label="Blue"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#00a7c4" data-n="Cyan" data-c="#00a7c4" aria-pressed="false" aria-label="Cyan"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#2e9e4f" data-n="Green" data-c="#2e9e4f" aria-pressed="false" aria-label="Green"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#e5b400" data-n="Yellow" data-c="#e5b400" aria-pressed="false" aria-label="Yellow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#f57c00" data-n="Orange" data-c="#f57c00" aria-pressed="false" aria-label="Orange"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#d93025" data-n="Red" data-c="#d93025" aria-pressed="false" aria-label="Red"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#e0408a" data-n="Pink" data-c="#e0408a" aria-pressed="false" aria-label="Pink"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#7e57c2" data-n="Purple" data-c="#7e57c2" aria-pressed="false" aria-label="Purple"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+                <button class="sw" type="button" style="--c:#78909c" data-n="Grey" data-c="#78909c" aria-pressed="false" aria-label="Grey"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="cap"><h3 data-i="t2.h">Make it yours</h3><p data-i="t2.p">The app is designed after the Fitbit (Google Health) look: rounded Google Sans Flex text, big gauges and pill buttons. Choose System (Dynamic) or one of nine basic colors, in light or dark.</p></div>
+        </div>
+
+        <div>
+          <div class="tile t-rhythm g-sky">
+            <span class="tag label">Example countdown</span>
+            <div class="dline dm" aria-hidden="true" style="margin-top:34px">
+              <div><span>Next run</span></div>
+              <div><span class="ring" id="cd">22:59:41</span></div>
+              <div><span>Every</span><span class="ring" id="ev">23 H</span></div>
+            </div>
+            <div class="rhythm-ctl">
+              <label class="label" for="interval" data-i="t3.lab">Run every (hours)</label>
+              <input id="interval" type="range" min="1" max="23" step="1" value="23" aria-describedby="cd-sr">
+              <div class="row label" aria-hidden="true"><span>1 H</span><span>23 H</span></div>
+              <p class="sr" id="cd-sr" aria-live="polite">Every 23 hours</p>
+            </div>
+          </div>
+          <div class="cap"><h3 data-i="t3.h">Set the rhythm</h3><p data-i="t3.p">Run every 1 to 23 hours (23 by default), or once a day at a fixed time on your phone's clock. The countdown above is only an example.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES RAIL -->
+<section class="sec" id="features" style="padding-top:0">
+  <div class="wrap rail-wrap">
+    <div class="head">
+      <div class="head-text">
+        <h2 data-i="s2.h">Everything a streak needs</h2>
+        <p class="sub" data-i="s2.p">Scheduling, chats, messages and history in one rounded Android app.</p>
+      </div>
+      <div class="rail-btns">
+        <button class="rbtn" type="button" data-dir="-1" aria-label="Previous"><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-arr-l"/></svg></button>
+        <button class="rbtn" type="button" data-dir="1" aria-label="Next"><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-arr-r"/></svg></button>
+      </div>
+    </div>
+    <div class="rail" tabindex="0" role="region" aria-label="Features">
+      <article>
+        <div class="tile media g-blue"><div class="phone"><img src="assets/settings-dark.webp" width="540" height="1200" alt="Settings in dark theme with the Automation card" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c1.h">Runs in the background</h3><p data-i="c1.p">A foreground service sends the messages with a progress notification. The alarm is restored after a reboot, an app update or a time zone change.</p></div>
+      </article>
+      <article>
+        <div class="tile media g-peach"><div class="phone"><img src="assets/friends.webp" width="540" height="1200" alt="Friends screen with tabs, search and a switch for each chat" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c2.h">Friends and groups</h3><p data-i="c2.p">Two tabs with search and a switch per chat. Add, edit and delete, import and export the list as JSON, including lists from the original app.</p></div>
+      </article>
+      <article>
+        <div class="tile media g-lilac"><div class="phone"><img src="assets/messages.webp" width="540" height="1200" alt="Message editor with the random list of built-in messages" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c3.h">Messages</h3><p data-i="c3.p">Send one message of your own, or use a random list that starts with 49 built-in phrases and is fully editable. A shuffled deck repeats nothing until the whole list is used.</p></div>
+      </article>
+      <article>
+        <div class="tile media g-mint"><div class="phone"><img src="assets/history.webp" width="540" height="1200" alt="History screen with an all-time success gauge and every run" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c4.h">Today and History</h3><p data-i="c4.p">Run now or Stop, with live progress. History lists every run with the failures per chat, and Retry failed sends only those again.</p></div>
+      </article>
+      <article>
+        <div class="tile media g-teal"><div class="phone"><img src="assets/live-log.webp" width="540" height="1200" alt="Live log popup with filters and log lines" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c5.h">Live log</h3><p data-i="c5.p">Watch what the app and the TikTok page script report, as it happens. Send logs builds one report file to attach to a bug report.</p></div>
+      </article>
+      <article>
+        <div class="tile media g-dusk"><div class="phone"><img src="assets/popup-name-dark.webp" width="540" height="1200" alt="A frosted glass popup over a blurred settings screen" loading="lazy"></div></div>
+        <div class="cap"><h3 data-i="c6.h">Frosted glass</h3><p data-i="c6.p">The floating bottom bar and the popups use a real backdrop blur on Android 12 and newer. Popups grow out of the button you tapped and shrink back into it.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- RELIABILITY -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="head"><div class="head-text">
+      <h2 data-i="s3.h">Built to keep going</h2>
+      <p class="sub" data-i="s3.p">Scheduling and decisions live in a Rust core: who is due, retries, the three strikes rule, history and the message deck. The Android app is a thin Kotlin and Jetpack Compose shell around it.</p>
+    </div></div>
+    <div class="stats">
+      <article><div class="tile aurora stat" style="background:linear-gradient(155deg,#bcd3f8,#aee4d7)"><span class="label" data-i="x1.k">Retry</span><span class="dm" aria-hidden="true">1H</span></div><div class="cap"><h3 data-i="x1.h">Offline retry</h3><p data-i="x1.p">No network when a run is due? The run is skipped and tried again an hour later.</p></div></article>
+      <article><div class="tile aurora stat" style="background:linear-gradient(155deg,#ffcfae,#ffe27c)"><span class="label" data-i="x2.k">Safety net</span><span class="dm" aria-hidden="true">3X</span></div><div class="cap"><h3 data-i="x2.h">Three strikes</h3><p data-i="x2.p">A chat that cannot be found is turned off after three failed runs in a row.</p></div></article>
+      <article><div class="tile aurora stat" style="background:linear-gradient(155deg,#cdbef3,#f6c1da)"><span class="label" data-i="x3.k">After the last send</span><span class="dm" aria-hidden="true">15S</span></div><div class="cap"><h3 data-i="x3.h">Upload grace</h3><p data-i="x3.p">TikTok stays open 15 more seconds after the last message so the upload can finish.</p></div></article>
+      <article><div class="tile aurora stat" style="background:linear-gradient(155deg,#b4e5c1,#dbeeb2)"><span class="label" data-i="x4.k">Optional</span><span class="dm" aria-hidden="true">1/D</span></div><div class="cap"><h3 data-i="x4.h">Low battery run</h3><p data-i="x4.p">An early run when the battery gets low, at most once a day.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="sec" id="how" style="padding-top:0">
+  <div class="wrap">
+    <div class="head"><div class="head-text">
+      <h2 data-i="s4.h">Four steps to a running schedule</h2>
+      <p class="sub" data-i="s4.p">Screen names below are the app's own, so they stay in English.</p>
+    </div></div>
+    <ol class="steps">
+      <li><div class="tile step-media"><span class="step-n dm" aria-hidden="true">1</span><div class="phone"><img src="assets/settings.webp" width="540" height="1200" alt="Settings with the TikTok session card, Verify and Log out" loading="lazy"></div></div><div class="cap"><h3 data-i="h1.h">Log in to TikTok</h3><p data-i="h1.p">Open Settings, tap Log in to TikTok and sign in once in the in-app browser.</p></div></li>
+      <li><div class="tile step-media"><span class="step-n dm" aria-hidden="true">2</span><div class="phone"><img src="assets/friends-dark.webp" width="540" height="1200" alt="Friends list with a switch per chat" loading="lazy"></div></div><div class="cap"><h3 data-i="h2.h">Add your chats</h3><p data-i="h2.p">On Friends, add streak chats with + Add friend or + Add group, using the exact @username or group name. Or import a list.</p></div></li>
+      <li><div class="tile step-media"><span class="step-n dm" aria-hidden="true">3</span><div class="phone"><img src="assets/settings-scrolled.webp" width="540" height="1200" alt="Automation settings with background automation and a fixed time" loading="lazy"></div></div><div class="cap"><h3 data-i="h3.h">Pick a schedule</h3><p data-i="h3.p">In Settings > Automation, switch on Background automation and choose an interval or a fixed time.</p></div></li>
+      <li><div class="tile step-media"><span class="step-n dm" aria-hidden="true">4</span><div class="phone"><img src="assets/home-dark.webp" width="540" height="1200" alt="Today screen with the Run now button" loading="lazy"></div></div><div class="cap"><h3 data-i="h4.h">Run it once</h3><p data-i="h4.p">Tap Run now on Today once to watch a run and make sure everything works.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section class="sec" id="install" style="padding-top:0">
+  <div class="narrow">
+    <h2 data-i="s5.h">Install and releases</h2>
+    <p class="sub" data-i="s5.p">Download the latest signed APK from GitHub. No store, no account to create, no payment.</p>
+    <div style="margin-top:clamp(26px,4vw,44px)">
+
+      <details class="acc" open>
+        <summary><span data-i="a1.k">Streak Saver RS and the original</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <div class="tbl"><table>
+            <thead><tr><th scope="col"></th><th scope="col" data-i="a1.c1">Original (Jon2G)</th><th scope="col">Streak Saver RS</th></tr></thead>
+            <tbody>
+              <tr><td data-i="a1.r1">Language</td><td>C# on .NET MAUI</td><td data-i="a1.v1">Rust core, Kotlin and Compose UI</td></tr>
+              <tr><td>App id</td><td>com.jon2g.tiktokstreaksaver</td><td>com.sxvuj.streaksaver</td></tr>
+              <tr><td data-i="a1.r3">App name</td><td>Streak Saver</td><td>Streak Saver RS</td></tr>
+              <tr><td data-i="a1.r4">Version</td><td>2.2.0</td><td data-i="a1.v4">Started at 1.0.0, now 1.6.2</td></tr>
+              <tr><td data-i="a1.r5">Platforms</td><td data-i="a1.o5">Android, experimental iOS</td><td>Android</td></tr>
+              <tr><td data-i="a1.r6">Update source</td><td data-i="a1.o6">Jon2G releases</td><td data-i="a1.v6">This repository's releases</td></tr>
+            </tbody>
+          </table></div>
+          <p data-i="a1.n">Both apps can be installed side by side because the app ids differ.</p>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a2.k">Requirements</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <dl class="kv">
+            <dt>Android</dt><dd data-i="a2.v1">7.0 (API 24) or newer</dd>
+            <dt data-i="a2.k2">Architectures</dt><dd>arm64-v8a, armeabi-v7a, x86_64</dd>
+            <dt>Root</dt><dd data-i="a2.v3">Not required</dd>
+            <dt data-i="a2.k4">Permissions</dt><dd data-i="a2.v4">Internet, network state, notifications, foreground service (data sync), wake lock, exact alarms, boot completed</dd>
+            <dt data-i="a2.k5">Account</dt><dd data-i="a2.v5">A TikTok account, signed in once inside the app</dd>
+          </dl>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a3.k">How to install</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <ol>
+            <li data-i="a3.s1">Open the <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest" target="_blank" rel="noopener">latest release</a> on GitHub.</li>
+            <li data-i="a3.s2">Download <code>StreakSaver-RS-vX.Y.Z.apk</code>.</li>
+            <li data-i="a3.s3">Allow installs from your browser or file manager when Android asks, then open the APK.</li>
+          </ol>
+          <p data-i="a3.adb">Prefer a computer? Install with adb:</p>
+          <div class="codebox"><code>adb install -r StreakSaver-RS-vX.Y.Z.apk</code><button class="copy" type="button" data-copy="adb install -r StreakSaver-RS-vX.Y.Z.apk">Copy</button></div>
+          <p data-i="a3.sha">Every release also has a .sha256 file. Check that your download is complete and unaltered:</p>
+          <div class="codebox"><code>sha256sum -c StreakSaver-RS-vX.Y.Z.apk.sha256</code><button class="copy" type="button" data-copy="sha256sum -c StreakSaver-RS-vX.Y.Z.apk.sha256">Copy</button></div>
+          <p data-i="a3.upd">Updates: the app checks this repository's latest release on Today and in Settings > About > Check. Install the new APK over the old one. This works because every release is signed with the same key.</p>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a4.k">Moving from the original app</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <ol>
+            <li data-i="a4.s1">In the original Streak Saver, export your friends list.</li>
+            <li data-i="a4.s2">In Streak Saver RS, open Friends > ⋮ > Import list and pick the file.</li>
+            <li data-i="a4.s3">The importer reports how many chats were added, already there or unreadable.</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a5.k">If Android or Play Protect blocks the install</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <p data-i="a5.p1">Version 1.0.0 was blocked by Google Play Protect ("Harmful app blocked") on at least one phone. Play Protect does not say why and the cause is not known.</p>
+          <ol>
+            <li data-i="a5.s1">Tap More details on the warning, then Install anyway.</li>
+            <li data-i="a5.s2">Compare the APK with the .sha256 file on the release page.</li>
+            <li data-i="a5.s3">If it keeps happening, <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml" target="_blank" rel="noopener">open an issue</a> with your Android version and the exact wording of the warning.</li>
+          </ol>
+          <p data-i="a5.p2">Separate from Play Protect: since 30 September 2026 Google's Android developer verification applies in Indonesia, Brazil, Singapore and Thailand. On certified devices, apps from unregistered developers can only be installed through adb or an advanced flow. That block has a different message.</p>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a6.k">Good to know before you rely on it</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <ul>
+            <li data-i="a6.s1">"Sent" is what TikTok's web page showed, not a receipt from TikTok. The app cannot ask TikTok's servers whether a message arrived. For a streak you care about, look at the chat now and then.</li>
+            <li data-i="a6.s2">TikTok can change its web app at any time. Sending may then fail until the page script is updated. History and the Live log show which step failed.</li>
+            <li data-i="a6.s3">A friend who changes their @username is no longer found. Update the name under Friends.</li>
+            <li data-i="a6.s4">Phones with aggressive battery savers (Xiaomi, Oppo, vivo, Huawei, LG with custom ROMs) kill background apps. Allow the three shortcuts under Settings > Reliability: Battery optimization, Exact alarms and Notifications.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary><span data-i="a7.k">Report a bug</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body">
+          <ol>
+            <li data-i="a7.s1">Open Settings > Diagnostics and tap Send logs.</li>
+            <li data-i="a7.s2">Tap Report a bug. A GitHub issue form opens with your app version, Android version and phone already filled in.</li>
+            <li data-i="a7.s3">Drag the log file into the issue.</li>
+          </ol>
+          <p data-i="a7.p">The log never contains your TikTok login, cookies or session tokens. It does contain the usernames of the chats you message, so check it before posting it publicly.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- DOWNLOAD -->
+<section class="sec" id="download" style="padding-top:0">
+  <div class="wrap">
+    <div class="dl">
+      <div class="dl-text">
+        <h2 data-i="dl.h">Download Streak Saver RS</h2>
+        <h3 class="sv" data-i="dl.sub">Version 1.6.2</h3>
+        <p data-i="dl.p">Released on 9 December 2026. A signed APK for Android 7.0 and newer.</p>
+        <div class="cta" style="justify-content:flex-start;margin-top:4px">
+          <a class="btn btn-y" href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest" target="_blank" rel="noopener"><span data-i="dl.btn">Download</span><svg class="px px-dl" viewBox="0 0 7 8" aria-hidden="true"><use href="#px-dl"/></svg></a>
+          <a class="btn btn-g" href="https://github.com/sxvuj/tiktok-streak-saver-rs/blob/main/CHANGELOG.md" target="_blank" rel="noopener"><span data-i="dl.notes">Changelog</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+        </div>
+        <dl class="facts">
+          <div><dt data-i="dl.f1">File</dt><dd>StreakSaver-RS-v1.6.2.apk</dd></div>
+          <div><dt data-i="dl.f2">Size</dt><dd>9.7 MB</dd></div>
+          <div><dt>Android</dt><dd>7.0+</dd></div>
+          <div><dt>Root</dt><dd data-i="dl.f4">Not required</dd></div>
+          <div><dt data-i="dl.f5">License</dt><dd>MIT</dd></div>
+        </dl>
+      </div>
+      <div class="dl-art"><div class="phone"><img src="assets/home-dark.webp" width="540" height="1200" alt="Today screen in dark theme" loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="sec" id="privacy" style="padding-top:0">
+  <div class="wrap">
+    <div class="priv">
+      <div>
+        <h2 data-i="pv.h">Your streaks.<br>Your data.<br>Your phone.</h2>
+        <p class="sub" data-i="pv.p">Streak Saver RS keeps your list, settings and history in the app's private storage as JSON. The only services it talks to are TikTok, through its own WebView with your session, and GitHub for the update check.</p>
+        <p class="pnote" data-i="pv.n">Logs do contain the usernames of the chats you message, so check a log before you post it publicly.</p>
+      </div>
+      <div class="plist">
+        <div class="prow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg><span data-i="pv.1">No analytics, ads or developer servers</span></div>
+        <div class="prow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg><span data-i="pv.2">Data stays in the app's private storage</span></div>
+        <div class="prow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg><span data-i="pv.3">Talks only to TikTok and GitHub</span></div>
+        <div class="prow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg><span data-i="pv.4">Android auto backup is off</span></div>
+        <div class="prow"><svg class="px px-check" viewBox="0 0 7 5" aria-hidden="true"><use href="#px-check"/></svg><span data-i="pv.5">Logs never hold your login or cookies</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec" id="faq" style="padding-top:0">
+  <div class="narrow">
+    <h2 data-i="fq.h">Frequently asked questions</h2>
+    <div style="margin-top:clamp(26px,4vw,44px)">
+      <details class="acc" open>
+        <summary><span data-i="q1.k">Does it need root?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q1.a">No. Streak Saver RS runs as a normal app on Android 7.0 and newer.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q2.k">Is it safe for my TikTok account?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q2.a">Automating an account may break TikTok's Terms of Service and can lead to restrictions. Use it responsibly and at your own risk. The app is an educational project and is not affiliated with TikTok or ByteDance.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q3.k">What does "sent" mean in History?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q3.a">It means TikTok's web page showed the message as sent. It is not a receipt from TikTok. After each send, the Live log adds a [CHECK] line that says whether the message was seen in the open chat. It is information only.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q4.k">Can I keep the original app installed?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q4.a">Yes. The app id is com.sxvuj.streaksaver, different from the original, so both can be installed side by side. You can import the friends list you exported from the original.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q5.k">Why did a run start late?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q5.a">Without the exact alarms permission, Android 12 and newer may start a background run many minutes late or refuse it. Today shows a red warning with an Allow exact alarms button, and Settings > Reliability has shortcuts for battery optimization, exact alarms and notifications.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q6.k">Which messages does it send?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q6.a">Either one message of your own, or a random list. The list starts with 49 built-in phrases and you can add, edit, delete or reset them. Every chat in a run gets a different message, and none repeats until the whole list has been used.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q7.k">Is there an iOS version?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q7.a">No. Streak Saver RS is Android only. The original app has an experimental iOS build.</p></div>
+      </details>
+      <details class="acc">
+        <summary><span data-i="q8.k">Does it cost anything?</span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></summary>
+        <div class="acc-body"><p data-i="q8.a">No. It is open source under the MIT License, with no ads and no analytics.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="f-nav dm" aria-label="Footer sections">
+      <a href="#about" data-i="nav.about">About</a>
+      <a href="#features" data-i="nav.features">Features</a>
+      <a href="#how" data-i="nav.how">How it works</a>
+      <a href="#install" data-i="nav.install">Install</a>
+      <a href="#privacy" data-i="nav.privacy">Privacy</a>
+    </nav>
+    <div class="f-list">
+      <a class="f-btn" href="https://github.com/sxvuj/tiktok-streak-saver-rs" target="_blank" rel="noopener"><span data-i="fb.src">Source code</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+      <a class="f-btn" href="https://github.com/sxvuj/tiktok-streak-saver-rs/blob/main/CHANGELOG.md" target="_blank" rel="noopener"><span data-i="fb.log">Changelog</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+      <a class="f-btn" href="https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml" target="_blank" rel="noopener"><span data-i="fb.bug">Report a bug</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+      <a class="f-btn" href="https://github.com/sxvuj/tiktok-streak-saver-rs/blob/main/LICENSE" target="_blank" rel="noopener"><span><span data-i="fb.lic">License</span>: MIT</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+      <a class="f-btn" href="https://github.com/Jon2G/TiktokStreakSaver" target="_blank" rel="noopener"><span data-i="fb.orig">Original app by Jon2G</span><svg class="px px-arr" viewBox="0 0 7 7" aria-hidden="true"><use href="#px-ne"/></svg></a>
+      <button class="f-btn lang-toggle" type="button"><span><span data-i="lang.label">Language</span>: <span class="lang-now">EN</span></span><svg class="px px-chev" viewBox="0 0 5 3" aria-hidden="true"><use href="#px-chev-d"/></svg></button>
+    </div>
+    <div class="legal">
+      <p data-i="lg.1">Streak Saver RS automates your own TikTok account. It is an educational project, provided as is and without warranty. It is not affiliated with, endorsed by or connected to TikTok, ByteDance or Google. Automating an account may break TikTok's Terms of Service. The authors are not responsible for any action taken against your account or for lost streaks.</p>
+      <p data-i="lg.2">Derived from <a href="https://github.com/Jon2G/TiktokStreakSaver" target="_blank" rel="noopener">Jon2G/TiktokStreakSaver</a> under the MIT License. Original work copyright 2024 jon2g, Rust rewrite copyright 2026 sxvuj. This page's look is inspired by phone launch pages and is not affiliated with any phone maker.</p>
+    </div>
+    <div class="f-bottom">
+      <span>© 2026 sxvuj · MIT</span>
+      <nav aria-label="Links"><a href="https://github.com/sxvuj/tiktok-streak-saver-rs" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases" target="_blank" rel="noopener">Releases</a><a href="https://github.com/sxvuj/tiktok-streak-saver-rs/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/sxvuj" target="_blank" rel="noopener">@sxvuj</a></nav>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  /* ---------- menu ---------- */
+  var menu=$('#menu'),mo=$('#menu-open'),mc=$('#menu-close');
+  function setMenu(open){
+    menu.hidden=!open;
+    mo.setAttribute('aria-expanded',open?'true':'false');
+    document.documentElement.style.overflow=open?'hidden':'';
+    (open?mc:mo).focus();
+  }
+  mo.addEventListener('click',function(){setMenu(true)});
+  mc.addEventListener('click',function(){setMenu(false)});
+  $$('.menu-list a').forEach(function(a){a.addEventListener('click',function(){menu.hidden=true;mo.setAttribute('aria-expanded','false');document.documentElement.style.overflow=''})});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!menu.hidden)setMenu(false)});
+
+  /* ---------- rail ---------- */
+  $$('.rail-wrap').forEach(function(w){
+    var r=$('.rail',w);
+    function go(d){var a=r.querySelector('article');var step=a?a.getBoundingClientRect().width+16:360;r.scrollTo({left:r.scrollLeft+d*step,behavior:'smooth'})}
+    $$('.rbtn',w).forEach(function(b){b.addEventListener('click',function(){go(Number(b.getAttribute('data-dir')))})});
+    r.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();go(1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}});
+  });
+
+  /* ---------- color picker tile ---------- */
+  var mini=$('#mini'),cname=$('#cname');
+  $$('.sw').forEach(function(b){
+    b.addEventListener('click',function(){
+      $$('.sw').forEach(function(o){o.setAttribute('aria-pressed',o===b?'true':'false')});
+      mini.style.setProperty('--acc',b.getAttribute('data-c'));
+      cname.textContent=b.getAttribute('data-n');
+    });
+  });
+
+  /* ---------- interval countdown ---------- */
+  var rng=$('#interval'),cd=$('#cd'),ev=$('#ev'),sr=$('#cd-sr');
+  var remain=23*3600-19;
+  function pad(n){return (n<10?'0':'')+n}
+  function paint(){var h=Math.floor(remain/3600),m=Math.floor(remain%3600/60),s=remain%60;cd.textContent=pad(h)+':'+pad(m)+':'+pad(s)}
+  function reset(){var h=Number(rng.value);remain=h*3600-19;ev.textContent=h+' H';sr.textContent='Every '+h+(h===1?' hour':' hours');paint()}
+  rng.addEventListener('input',reset);
+  setInterval(function(){remain-=1;if(remain<0)remain=Number(rng.value)*3600-1;paint()},1000);
+  reset();
+
+  /* ---------- copy buttons ---------- */
+  $$('.copy').forEach(function(b){
+    b.addEventListener('click',function(){
+      var t=b.getAttribute('data-copy'),code=b.parentNode.querySelector('code');
+      function done(){var o=b.textContent;b.textContent='Copied';setTimeout(function(){b.textContent=o},1400)}
+      function fallback(){var r=document.createRange();r.selectNodeContents(code);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}
+      try{navigator.clipboard.writeText(t).then(done,fallback)}catch(e){fallback()}
+    });
+  });
+
+  /* ---------- language: English is the page, Indonesian replaces it ---------- */
+  var ID={"promo": "v1.6.2 sudah rilis. Unduh APK-nya", "nav.features": "Fitur", "nav.how": "Cara kerja", "nav.install": "Pasang", "nav.privacy": "Privasi", "nav.faq": "FAQ", "nav.download": "Unduh", "nav.about": "Tentang", "lang.label": "Bahasa", "hero.lede": "Menjaga streak TikTok kamu tetap menyala sesuai jadwal. Inti Rust, aplikasi Material 3 yang membulat, tanpa root.", "btn.download": "Unduh APK", "btn.source": "Kode sumber", "hero.meta": "Android 7.0+ · Lisensi MIT · Open source", "s1.h": "Atur sekali. Jalan terus.", "s1.p": "Pilih jadwal dan chat kamu. Proses di latar belakang membuka pesan TikTok di WebView tersembunyi, menemukan tiap chat, lalu mengirim pesanmu, bahkan saat ponselmu ada di saku.", "t1.h": "Hari ini sekilas", "t1.p": "Sebuah gauge menunjukkan berapa chat yang sudah menerima pesan hari ini. Run now memulai proses dengan progres langsung, dan jadwal berikutnya selalu terlihat.", "t2.h": "Jadikan milikmu", "t2.p": "Aplikasi ini dirancang mengikuti tampilan Fitbit (Google Health): teks Google Sans Flex yang membulat, gauge besar, dan tombol pil. Pilih System (Dynamic) atau salah satu dari sembilan warna dasar, dalam mode terang atau gelap.", "t3.lab": "Jalankan setiap (jam)", "t3.h": "Atur ritmenya", "t3.p": "Jalankan setiap 1 sampai 23 jam (bawaan 23), atau sekali sehari pada jam tetap di ponselmu. Hitung mundur di atas hanyalah contoh.", "s2.h": "Semua yang dibutuhkan streak", "s2.p": "Jadwal, chat, pesan, dan riwayat dalam satu aplikasi Android yang membulat.", "c1.h": "Berjalan di latar belakang", "c1.p": "Layanan latar depan mengirim pesan dengan notifikasi progres. Alarm dipulihkan setelah restart, pembaruan aplikasi, atau pergantian zona waktu.", "c2.h": "Teman dan grup", "c2.p": "Dua tab dengan pencarian dan satu sakelar per chat. Tambah, ubah, hapus, serta impor dan ekspor daftar sebagai JSON, termasuk daftar dari aplikasi asli.", "c3.h": "Pesan", "c3.p": "Kirim satu pesan buatanmu sendiri, atau pakai daftar acak yang dimulai dengan 49 frasa bawaan dan bisa diedit sepenuhnya. Dek yang diacak tidak mengulang apa pun sampai seluruh daftar terpakai.", "c4.h": "Today dan History", "c4.p": "Run now atau Stop, dengan progres langsung. History mencantumkan setiap proses beserta kegagalan per chat, dan Retry failed hanya mengirim ulang yang gagal.", "c5.h": "Live log", "c5.p": "Lihat apa yang dilaporkan aplikasi dan skrip halaman TikTok secara langsung. Send logs membuat satu berkas laporan untuk dilampirkan pada laporan bug.", "c6.h": "Kaca buram", "c6.p": "Bilah bawah yang melayang dan popup memakai blur latar yang nyata di Android 12 ke atas. Popup tumbuh dari tombol yang kamu ketuk dan menyusut kembali ke tombol itu.", "s3.h": "Dibuat agar terus jalan", "s3.p": "Penjadwalan dan keputusan ada di inti Rust: siapa yang jatuh tempo, percobaan ulang, aturan tiga kali gagal, riwayat, dan dek pesan. Aplikasi Android hanyalah lapisan tipis Kotlin dan Jetpack Compose di sekelilingnya.", "x1.k": "Coba ulang", "x1.h": "Coba ulang saat offline", "x1.p": "Tidak ada jaringan saat proses jatuh tempo? Proses dilewati dan dicoba lagi satu jam kemudian.", "x2.k": "Pengaman", "x2.h": "Tiga kali gagal", "x2.p": "Chat yang tidak ditemukan dimatikan setelah tiga kali proses gagal berturut-turut.", "x3.k": "Setelah kirim terakhir", "x3.h": "Waktu unggah", "x3.p": "TikTok tetap terbuka 15 detik lagi setelah pesan terakhir agar pengunggahan sempat selesai.", "x4.k": "Opsional", "x4.h": "Jalan saat baterai rendah", "x4.p": "Proses lebih awal saat baterai menipis, paling banyak sekali sehari.", "s4.h": "Empat langkah menuju jadwal yang jalan", "s4.p": "Nama layar di bawah ini memakai istilah aplikasinya sendiri, jadi tetap dalam bahasa Inggris.", "h1.h": "Masuk ke TikTok", "h1.p": "Buka Settings, ketuk Log in to TikTok, lalu masuk sekali di browser dalam aplikasi.", "h2.h": "Tambahkan chat", "h2.p": "Di Friends, tambahkan chat streak dengan + Add friend atau + Add group, memakai @username yang persis atau nama grup. Atau impor daftar.", "h3.h": "Pilih jadwal", "h3.p": "Di Settings > Automation, aktifkan Background automation lalu pilih interval atau jam tetap.", "h4.h": "Jalankan sekali", "h4.p": "Ketuk Run now di Today sekali untuk melihat satu proses berjalan dan memastikan semuanya beres.", "s5.h": "Pasang dan rilis", "s5.p": "Unduh APK bertanda tangan terbaru dari GitHub. Tanpa toko aplikasi, tanpa membuat akun, tanpa bayar.", "a1.k": "Streak Saver RS dan aplikasi asli", "a1.c1": "Asli (Jon2G)", "a1.r1": "Bahasa", "a1.v1": "Inti Rust, UI Kotlin dan Compose", "a1.r3": "Nama aplikasi", "a1.r4": "Versi", "a1.v4": "Mulai dari 1.0.0, sekarang 1.6.2", "a1.r5": "Platform", "a1.o5": "Android, iOS eksperimental", "a1.r6": "Sumber pembaruan", "a1.o6": "Rilis Jon2G", "a1.v6": "Rilis repositori ini", "a1.n": "Kedua aplikasi bisa dipasang berdampingan karena app id-nya berbeda.", "a2.k": "Persyaratan", "a2.v1": "7.0 (API 24) atau lebih baru", "a2.k2": "Arsitektur", "a2.v3": "Tidak perlu", "a2.k4": "Izin", "a2.v4": "Internet, status jaringan, notifikasi, layanan latar depan (data sync), wake lock, alarm presisi, boot selesai", "a2.k5": "Akun", "a2.v5": "Akun TikTok, masuk sekali di dalam aplikasi", "a3.k": "Cara memasang", "a3.s1": "Buka <a href=\"https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest\" target=\"_blank\" rel=\"noopener\">rilis terbaru<\/a> di GitHub.", "a3.s2": "Unduh <code>StreakSaver-RS-vX.Y.Z.apk<\/code>.", "a3.s3": "Izinkan pemasangan dari browser atau pengelola berkas saat Android bertanya, lalu buka APK-nya.", "a3.adb": "Lebih suka lewat komputer? Pasang dengan adb:", "a3.sha": "Setiap rilis juga punya berkas .sha256. Periksa bahwa unduhanmu lengkap dan tidak berubah:", "a3.upd": "Pembaruan: aplikasi memeriksa rilis terbaru repositori ini di Today dan di Settings > About > Check. Pasang APK baru di atas yang lama. Ini berhasil karena setiap rilis ditandatangani dengan kunci yang sama.", "a4.k": "Pindah dari aplikasi asli", "a4.s1": "Di Streak Saver asli, ekspor daftar teman kamu.", "a4.s2": "Di Streak Saver RS, buka Friends > ⋮ > Import list lalu pilih berkasnya.", "a4.s3": "Pengimpor melaporkan berapa chat yang ditambahkan, yang sudah ada, atau yang tidak terbaca.", "a5.k": "Jika Android atau Play Protect memblokir pemasangan", "a5.p1": "Versi 1.0.0 diblokir Google Play Protect (\"Harmful app blocked\") di setidaknya satu ponsel. Play Protect tidak menyebut alasannya dan penyebabnya belum diketahui.", "a5.s1": "Ketuk More details pada peringatan, lalu Install anyway.", "a5.s2": "Bandingkan APK dengan berkas .sha256 di halaman rilis.", "a5.s3": "Jika terus terjadi, <a href=\"https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml\" target=\"_blank\" rel=\"noopener\">buka issue<\/a> dengan versi Android kamu dan bunyi persis peringatannya.", "a5.p2": "Hal yang terpisah dari Play Protect: sejak 30 September 2026, verifikasi pengembang Android dari Google berlaku di Indonesia, Brasil, Singapura, dan Thailand. Di perangkat bersertifikat, aplikasi dari pengembang yang belum terdaftar hanya bisa dipasang lewat adb atau alur lanjutan. Blokir itu memakai pesan yang berbeda.", "a6.k": "Perlu diketahui sebelum mengandalkannya", "a6.s1": "\"Sent\" berarti halaman web TikTok menampilkannya sebagai terkirim, bukan tanda terima dari TikTok. Aplikasi tidak bisa bertanya ke server TikTok apakah pesan sampai. Untuk streak yang penting, sesekali lihat langsung chat-nya.", "a6.s2": "TikTok bisa mengubah aplikasi webnya kapan saja. Pengiriman lalu bisa gagal sampai skrip halaman diperbarui. History dan Live log menunjukkan langkah mana yang gagal.", "a6.s3": "Teman yang mengganti @username tidak akan ditemukan lagi. Perbarui namanya di Friends.", "a6.s4": "Ponsel dengan penghemat baterai agresif (Xiaomi, Oppo, vivo, Huawei, LG dengan ROM kustom) mematikan aplikasi latar belakang. Izinkan tiga pintasan di Settings > Reliability: Battery optimization, Exact alarms, dan Notifications.", "a7.k": "Laporkan bug", "a7.s1": "Buka Settings > Diagnostics lalu ketuk Send logs.", "a7.s2": "Ketuk Report a bug. Formulir issue GitHub terbuka dengan versi aplikasi, versi Android, dan ponselmu yang sudah terisi.", "a7.s3": "Seret berkas log ke dalam issue.", "a7.p": "Log tidak pernah berisi login, cookie, atau token sesi TikTok kamu. Log memang berisi username chat yang kamu kirimi pesan, jadi periksa dulu sebelum memostingnya ke publik.", "dl.h": "Unduh Streak Saver RS", "dl.sub": "Versi 1.6.2", "dl.p": "Dirilis pada 9 Desember 2026. APK bertanda tangan untuk Android 7.0 ke atas.", "dl.btn": "Unduh", "dl.notes": "Changelog", "dl.f1": "Berkas", "dl.f2": "Ukuran", "dl.f4": "Tidak perlu", "dl.f5": "Lisensi", "pv.h": "Streak kamu.<br>Data kamu.<br>Ponsel kamu.", "pv.p": "Streak Saver RS menyimpan daftar, pengaturan, dan riwayat kamu di penyimpanan pribadi aplikasi sebagai JSON. Layanan yang dihubungi hanya TikTok, lewat WebView-nya sendiri dengan sesi kamu, dan GitHub untuk pengecekan pembaruan.", "pv.n": "Log memang berisi username chat yang kamu kirimi pesan, jadi periksa log sebelum memostingnya ke publik.", "pv.1": "Tanpa analitik, iklan, atau server pengembang", "pv.2": "Data tetap di penyimpanan pribadi aplikasi", "pv.3": "Hanya terhubung ke TikTok dan GitHub", "pv.4": "Auto backup Android dimatikan", "pv.5": "Log tidak memuat login atau cookie kamu", "fq.h": "Pertanyaan yang sering diajukan", "q1.k": "Apakah perlu root?", "q1.a": "Tidak. Streak Saver RS berjalan sebagai aplikasi biasa di Android 7.0 ke atas.", "q2.k": "Amankah untuk akun TikTok saya?", "q2.a": "Mengotomatiskan akun bisa melanggar Ketentuan Layanan TikTok dan dapat berujung pada pembatasan akun. Gunakan dengan bijak dan risiko ditanggung sendiri. Aplikasi ini proyek edukasi dan tidak berafiliasi dengan TikTok atau ByteDance.", "q3.k": "Apa arti \"sent\" di History?", "q3.a": "Artinya halaman web TikTok menampilkan pesan itu sebagai terkirim. Itu bukan tanda terima dari TikTok. Setelah tiap pengiriman, Live log menambahkan baris [CHECK] yang menyebut apakah pesan terlihat di chat yang terbuka. Itu hanya informasi.", "q4.k": "Bolehkah aplikasi asli tetap terpasang?", "q4.a": "Boleh. App id-nya com.sxvuj.streaksaver, berbeda dari aplikasi asli, jadi keduanya bisa dipasang berdampingan. Daftar teman yang kamu ekspor dari aplikasi asli bisa diimpor.", "q5.k": "Kenapa proses mulai terlambat?", "q5.a": "Tanpa izin exact alarms, Android 12 ke atas bisa memulai proses latar belakang terlambat beberapa menit atau menolaknya. Today menampilkan peringatan merah dengan tombol Allow exact alarms, dan Settings > Reliability punya pintasan ke battery optimization, exact alarms, dan notifications.", "q6.k": "Pesan apa yang dikirim?", "q6.a": "Bisa satu pesan buatanmu sendiri, atau daftar acak. Daftar itu dimulai dengan 49 frasa bawaan dan bisa kamu tambah, ubah, hapus, atau reset. Setiap chat dalam satu proses mendapat pesan yang berbeda, dan tidak ada yang berulang sampai seluruh daftar terpakai.", "q7.k": "Apakah ada versi iOS?", "q7.a": "Tidak. Streak Saver RS hanya untuk Android. Aplikasi aslinya punya build iOS eksperimental.", "q8.k": "Apakah berbayar?", "q8.a": "Tidak. Ini open source dengan Lisensi MIT, tanpa iklan dan tanpa analitik.", "fb.src": "Kode sumber", "fb.log": "Changelog", "fb.bug": "Laporkan bug", "fb.lic": "Lisensi", "fb.orig": "Aplikasi asli oleh Jon2G", "lg.1": "Streak Saver RS mengotomatiskan akun TikTok milikmu sendiri. Ini proyek edukasi, disediakan apa adanya tanpa jaminan apa pun. Aplikasi ini tidak berafiliasi dengan, didukung oleh, atau terhubung dengan TikTok, ByteDance, atau Google. Mengotomatiskan akun bisa melanggar Ketentuan Layanan TikTok. Para pembuat tidak bertanggung jawab atas tindakan apa pun terhadap akunmu atau atas streak yang hilang.", "lg.2": "Diturunkan dari <a href=\"https://github.com/Jon2G/TiktokStreakSaver\" target=\"_blank\" rel=\"noopener\">Jon2G/TiktokStreakSaver<\/a> di bawah Lisensi MIT. Hak cipta karya asli 2024 jon2g, penulisan ulang dengan Rust 2026 sxvuj. Tampilan halaman ini terinspirasi dari halaman peluncuran ponsel dan tidak berafiliasi dengan produsen ponsel mana pun."};
+  var lang='en';
+  try{var saved=localStorage.getItem('ssrs-lang');if(saved==='id'||saved==='en')lang=saved}catch(e){}
+  function apply(l){
+    lang=l;
+    $$('[data-i]').forEach(function(el){
+      if(el._en===undefined)el._en=el.innerHTML;
+      var k=el.getAttribute('data-i');
+      el.innerHTML=(l==='id'&&ID[k]!==undefined)?ID[k]:el._en;
+    });
+    document.documentElement.lang=l;
+    $$('.lang-now').forEach(function(n){n.textContent=l.toUpperCase()});
+    try{localStorage.setItem('ssrs-lang',l)}catch(e){}
+  }
+  $$('.lang-toggle').forEach(function(b){b.addEventListener('click',function(){apply(lang==='en'?'id':'en')})});
+  if(lang==='id')apply('id');else $$('.lang-now').forEach(function(n){n.textContent='EN'});
+})();
+</script>
+
+</body>
+</html>

@@ -8,6 +8,7 @@
 
 <p>
   <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/releases/latest"><img height="42" alt="Download the latest APK" src="https://img.shields.io/badge/📥_Download-Latest_APK-0B57D0?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://sxvuj.github.io/tiktok-streak-saver-rs/"><img height="42" alt="Open the website" src="https://img.shields.io/badge/🌐_Open-Website-1A1A1A?style=for-the-badge"></a>
   <a href="CHANGELOG.md"><img height="42" alt="Read the changelog" src="https://img.shields.io/badge/📝_Read-Changelog-007B73?style=for-the-badge"></a>
   <a href="https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml"><img height="42" alt="Report a bug" src="https://img.shields.io/badge/🐞_Report-a_Bug-B3261E?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
@@ -70,6 +71,8 @@
 All scheduling and decision logic (who is due, retries, the three-strikes rule, history, the message deck) lives in a **Rust core**. The Android app is a thin **Kotlin and Jetpack Compose** shell around it, designed after the Fitbit (Google Health) app: rounded Google Sans Flex text, big gauges, pill buttons and spring motion.
 
 The app id is `com.sxvuj.streaksaver`, which is different from the original app, so **both can be installed side by side**. This project is derived from [Jon2G/TiktokStreakSaver](https://github.com/Jon2G/TiktokStreakSaver) (a .NET MAUI app) under its MIT License. It is not affiliated with TikTok or ByteDance.
+
+**Website:** [sxvuj.github.io/tiktok-streak-saver-rs](https://sxvuj.github.io/tiktok-streak-saver-rs/) has the app tour, install steps (including what to do if Play Protect blocks the APK) and the FAQ, in English and Indonesian.
 
 ---
 
@@ -244,7 +247,8 @@ tiktok-streak-saver-rs/
 │   ├── make-keystore.sh        # Creates the release signing key and prints the secrets to set
 │   └── make-fonts.py           # Builds the rounded Google Sans Flex instances
 ├── rust-anything/              # Migration plan and recorded behavior cases for parity checks
-├── docs/                       # Icon, showcase image and screenshots for this README
+├── docs/                       # Icon, showcase image and screenshots for this README, plus the
+│                               # GitHub Pages website (index.html and assets/, served from /docs)
 ├── .github/
 │   ├── workflows/android-release.yml  # CI: checks, native build, signed APK, smoke test,
 │   │                                  # screenshots, GitHub Release
