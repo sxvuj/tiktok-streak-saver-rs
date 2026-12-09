@@ -821,6 +821,73 @@
         return count;
     };
 
+    // ── Open-chat check (log only) ───────────────────────────────────────────
+    // countBubbles also matches the preview line in the chat list, so it cannot prove the message
+    // is in the chat. This count leaves the chat list out. It only writes to the log for now: it
+    // has to be seen working on real phones before a result may depend on it.
+
+    // The text of an element as a reader sees it: emoji drawn as images count through their alt.
+    var shownText = function (el) {
+        if (el.nodeType === 3) return el.nodeValue || '';
+        if (el.tagName === 'IMG') return el.getAttribute('alt') || '';
+        var out = '';
+        for (var c = el.firstChild; c; c = c.nextSibling) out += shownText(c);
+        return out;
+    };
+
+    // Emoji are ignored when there is other text, because TikTok may draw them without any text.
+    var bubbleKey = function (text) {
+        var plain = squash(text);
+        var noEmoji = plain.replace(/[☀-➿️⃣]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g, '');
+        return noEmoji || plain;
+    };
+
+    // "chat-item" is deliberately not listed: it may be a message in the open chat.
+    var CHAT_LIST_ROWS = "[data-e2e*='conversation-item'], [data-e2e*='chat-list-item'], " +
+        "[class*='ConversationItem'], [class*='conversation-item']";
+
+    var countInOpenChat = function (messageInput) {
+        var want = bubbleKey(message);
+        if (!want || !document.body) return 0;
+        var count = 0;
+        // Returns true when el or something inside it matched, so wrappers are not counted too.
+        var visit = function (el) {
+            if (el === messageInput || el.matches(CHAT_LIST_ROWS)) return false;
+            var inside = false;
+            for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+                if (visit(c)) inside = true;
+            }
+            if (inside) return true;
+            if (el.contains(messageInput)) return false;
+            if ((el.textContent || '').length > message.length * 2 + 16) return false;
+            if (bubbleKey(shownText(el)) !== want) return false;
+            count++;
+            return true;
+        };
+        visit(document.body);
+        return count;
+    };
+
+    var inChatBefore = 0;
+
+    // Waits up to 5 seconds for the message to show in the open chat, logs the answer, goes on.
+    var logOpenChatCheck = function (messageInput, done) {
+        var tries = 0;
+        var look = function () {
+            tries++;
+            if (countInOpenChat(messageInput) > inChatBefore) {
+                log('[CHECK] The message shows in the open chat');
+                done();
+            } else if (tries >= 10) {
+                log('[CHECK] The message was NOT seen in the open chat (still counted as sent)');
+                done();
+            } else {
+                later(look, 500);
+            }
+        };
+        look();
+    };
+
     // Sends what is in the box and reports success only once TikTok has taken the message: the
     // box empties when a message is sent and keeps its text when it is not.
     var sendAndVerify = function (messageInput, bubblesBefore) {
@@ -850,10 +917,10 @@
                 tries++;
                 if (countBubbles(messageInput) > bubblesBefore) {
                     log('[VERIFY] Message box emptied and the new bubble is on the page');
-                    reportSuccess();
+                    logOpenChatCheck(messageInput, reportSuccess);
                 } else if (tries >= 10) {
                     log('[VERIFY] Message box emptied; the bubble text was not found but TikTok took the message');
-                    reportSuccess();
+                    logOpenChatCheck(messageInput, reportSuccess);
                 } else {
                     later(look, 500);
                 }
@@ -940,6 +1007,7 @@
                 return;
             }
             var bubblesBefore = countBubbles(messageInput);
+            inChatBefore = countInOpenChat(messageInput);
             log('[CHAT] Found message input, typing...');
             typeMessage(messageInput, function (ok) {
                 if (!ok) {

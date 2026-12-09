@@ -66,6 +66,12 @@ class StreakService : Service() {
         /** Pause between chats (and before a retry), as in the original app, so TikTok settles. */
         private const val BETWEEN_CHATS_MS = 3_000L
 
+        /**
+         * Time TikTok stays open after the last message of a run. "Sent" is reported about a second
+         * after send is pressed, and closing the page right then can cut the upload off.
+         */
+        private const val SEND_SETTLE_MS = 15_000L
+
         private const val RUN_DEADLINE_MS = 40L * 60L * 1000L
 
         /** Starts a run. [manual] runs report "nothing to send"; scheduled runs stay quiet about it. */
@@ -355,7 +361,13 @@ class StreakService : Service() {
                     if (reload) reloadThenInject(step) else inject(step)
                 }, BETWEEN_CHATS_MS)
             }
-            is Step.Done -> finishRun()
+            is Step.Done -> if (success) {
+                DebugLog.d(TAG, "Keeping TikTok open while the last message uploads")
+                val gen = generation
+                main.postDelayed({ if (gen == generation) finishRun() }, SEND_SETTLE_MS)
+            } else {
+                finishRun()
+            }
         }
     }
 
