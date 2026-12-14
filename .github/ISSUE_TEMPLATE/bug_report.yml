@@ -14,7 +14,7 @@ body:
     attributes:
       label: App version
       description: Settings > About. Filled in for you when you open this form from the app.
-      placeholder: "1.6.2"
+      placeholder: "1.6.3"
     validations:
       required: true
   - type: input

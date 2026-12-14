@@ -16,6 +16,7 @@ function render(user, msg, isGroup) {
 
 function makePage(opts) {
   const chats = opts.chats; // [{username, name, isGroup, draft}]
+  const url = opts.url || 'https://www.tiktok.com/messages?lang=en';
   const dom = new JSDOM(`<!doctype html><body>
     <div id="list"></div>
     <div id="panel">
@@ -23,7 +24,7 @@ function makePage(opts) {
       <div id="thread"></div>
       <div class="DraftEditor-root"><div class="DraftEditor-editorContainer"><div id="box" contenteditable="true" role="textbox"></div></div></div>
       <div data-e2e="message-send" id="send">send</div>
-    </div></body>`, { url: 'https://www.tiktok.com/messages?lang=en', runScripts: 'outside-only' });
+    </div></body>`, { url, runScripts: 'outside-only' });
   const w = dom.window, d = w.document;
 
   // Virtual clock
@@ -314,6 +315,42 @@ const notSeen = p => p.state.log.some(l => l.includes('[CHECK] The message was N
   p.inject('c18', 'dea', 'kuy api', false);
   p.advance(120000);
   check('18 same text already in the chat: the new copy is seen', seen(p), p.state.log.filter(l => /CHECK|VERIFY/.test(l)));
+}
+
+// 19-22. The Business Suite inbox some accounts are sent to (upstream issue #35)
+const business = 'https://www.tiktok.com/business-suite/messages?lang=en&from=homepage';
+const businessError = p => p.state.results.length === 1 && !p.state.results[0].ok &&
+  /^Business Suite inbox/.test(p.state.results[0].err);
+{
+  const p = makePage({ chats: [], url: business });
+  p.inject('b19', 'dea', 'x', false);
+  p.advance(25000);
+  check('19 empty page: still waiting after 25s', p.state.results.length === 0, p.state.results);
+  p.advance(60000);
+  check('19 empty page: reported as Business Suite inbox', businessError(p), p.state.results);
+  check('19 page structure logged', p.state.log.some(l => l.includes('[BUSINESS] iframes:')), p.state.log);
+}
+{
+  // Rows exist but no chat header can be read
+  const p = makePage({ chats: people(), url: business });
+  p.d.getElementById('header').remove();
+  p.inject('b20', 'aiska', 'x', false);
+  p.advance(100000);
+  check('20 unreadable header: reported as Business Suite inbox', businessError(p), p.state.results);
+  check('20 nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent);
+}
+{
+  // Same building blocks as the normal inbox: sending works as usual
+  const p = makePage({ chats: people(), url: business });
+  p.inject('b21', 'dea', 'kuy api', false);
+  p.advance(120000);
+  check('21 readable Business page: sent once', JSON.stringify(p.state.sent[2]) === '["kuy api"]' && p.state.results[0].ok, [p.state.sent, p.state.results]);
+}
+{
+  const p = makePage({ chats: people(), url: business });
+  p.inject('b22', 'nobody', 'x', false);
+  p.advance(200000);
+  check('22 readable Business page: missing friend is still "not found"', p.state.results.length === 1 && /^User not found in chat list/.test(p.state.results[0].err), p.state.results);
 }
 
 const failed = results.filter(r => !r.ok).length;

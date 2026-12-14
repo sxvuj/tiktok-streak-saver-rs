@@ -8,6 +8,7 @@ import android.os.Build
 import com.sxvuj.streaksaver.data.DebugLog
 import com.sxvuj.streaksaver.data.StreakRepo
 import com.sxvuj.streaksaver.receiver.AlarmReceiver
+import com.sxvuj.streaksaver.ui.MainActivity
 
 /**
  * Arms and cancels the one system alarm that starts the next streak run, and remembers when it is
@@ -78,6 +79,10 @@ object Scheduler {
         return PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    /** True when the armed alarm is an hourly retry that comes before the normal slot. */
+    fun isRetryArmed(context: Context, nextRunMs: Long): Boolean =
+        nextRunMs > 0L && nextRunMs < slotMs(context) - 1_000L
+
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -89,19 +94,36 @@ object Scheduler {
         val app = context.applicationContext
         val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = alarmIntent(app, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        var kind = "inexact"
         try {
             if (canScheduleExact(app)) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+                // An alarm clock is the alarm that phone makers' battery savers delay least
+                // (upstream v2.3.0). Android shows it as an upcoming alarm.
+                val show = PendingIntent.getActivity(
+                    app,
+                    1,
+                    Intent(app, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                try {
+                    am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMs, show), pi)
+                    kind = "alarm clock"
+                } catch (e: RuntimeException) {
+                    DebugLog.w("Scheduler", "Alarm clock refused (${e.message}), using an exact alarm")
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+                    kind = "exact"
+                }
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
             }
         } catch (e: SecurityException) {
             // Exact alarm access was revoked between the check and the call.
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            kind = "inexact"
         }
         StreakRepo(app).setNextRun(triggerAtMs)
-        val exact = if (canScheduleExact(app)) "exact" else "inexact"
-        DebugLog.i("Scheduler", "Next run armed for ${java.util.Date(triggerAtMs)} ($exact alarm)")
+        DebugLog.i("Scheduler", "Next run armed for ${java.util.Date(triggerAtMs)} ($kind alarm)")
     }
 
     /** Cancels the alarm and forgets the stored next run. */

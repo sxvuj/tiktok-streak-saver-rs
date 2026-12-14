@@ -49,6 +49,15 @@ class StreakService : Service() {
         private const val MESSAGES_URL = "https://www.tiktok.com/messages?lang=en"
         private const val PAGE_TIMEOUT_MS = 60_000L
 
+        /** TikTok sends some accounts here instead of [MESSAGES_URL] (upstream issue #35). */
+        private const val BUSINESS_INBOX_PATH = "tiktok.com/business-suite/messages"
+
+        /** How the page script starts its error when it cannot read the Business Suite inbox. */
+        private const val BUSINESS_INBOX_ERROR = "Business Suite inbox"
+        private const val BUSINESS_INBOX_MESSAGE =
+            "TikTok opened the Business Suite inbox, which this app cannot read yet. " +
+                "In the TikTok app open Inbox, tap the three dots, choose Switch inbox type, then Personal."
+
         /**
          * The page script reports progress (every chat it opens, every scroll) through
          * `StreakApp.logFor`. An attempt only times out after this long without any progress, so a
@@ -109,6 +118,8 @@ class StreakService : Service() {
      */
     private var activeToken: String? = null
     private var tokenCounter = 0
+    private var sendPressed = false
+    private var injectedOnBusinessInbox = false
 
     private val silenceWatchdog = Runnable { onAttemptTimeout("Timed out waiting for TikTok") }
     private val attemptLimit = Runnable { onAttemptTimeout("TikTok took too long to find this chat") }
@@ -180,6 +191,7 @@ class StreakService : Service() {
         pendingStep = null
         awaiting = null
         activeToken = null
+        injectedOnBusinessInbox = false
         generation++
         RunStatus.state.value = RunStatus.State(running = true, current = "Getting ready…")
         DebugLog.i(TAG, "Run started (${if (manual) "manual" else "scheduled"}${if (targetedCsv.isNotBlank()) ", retry of ${targetedCsv.split(',').size} chats" else ""})")
@@ -246,8 +258,20 @@ class StreakService : Service() {
         view.layout(0, 0, widthPx, heightPx)
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
-                if (!runActive || pageHandled || gen != generation) return
+                if (!runActive || gen != generation) return
                 val address = url.orEmpty()
+                if (pageHandled) {
+                    // TikTok can move an inbox that already loaded over to Business Suite, which
+                    // drops the script. Start it again there, unless send was already pressed.
+                    val step = awaiting
+                    if (step != null && activeToken != null && !sendPressed &&
+                        !injectedOnBusinessInbox && isBusinessInbox(address)
+                    ) {
+                        DebugLog.i(TAG, "TikTok moved to the Business Suite inbox")
+                        inject(step)
+                    }
+                    return
+                }
                 DebugLog.d(TAG, "Page finished: ${address.substringBefore('?')}")
                 when {
                     address.contains("/login") -> {
@@ -256,7 +280,7 @@ class StreakService : Service() {
                         // Mid-run (a reload after a failed chat) the chats sent so far are kept.
                         if (firstPageLoaded) finishRun(note = message) else abort(message, retryReason = null)
                     }
-                    address.contains("tiktok.com/messages") -> {
+                    address.contains("tiktok.com/messages") || isBusinessInbox(address) -> {
                         pageHandled = true
                         firstPageLoaded = true
                         main.removeCallbacks(pageWatchdog)
@@ -286,6 +310,8 @@ class StreakService : Service() {
         val token = "g${generation}_${++tokenCounter}"
         activeToken = token
         awaiting = step
+        sendPressed = false
+        if (isBusinessInbox(webView?.url.orEmpty())) injectedOnBusinessInbox = true
         RunStatus.state.value = RunStatus.State(running = true, index = step.index, total = step.total, current = step.target)
         DebugLog.i(TAG, "[${step.index}/${step.total}] Messaging ${step.target}")
         Notifications.updateRunProgress(this, "${step.index}/${step.total} · ${step.target}", step.index - 1, step.total)
@@ -313,6 +339,7 @@ class StreakService : Service() {
     private fun onSending(token: String) {
         if (!runActive || token != activeToken) return
         DebugLog.d(TAG, "Pressing send")
+        sendPressed = true
         main.removeCallbacks(attemptLimit)
     }
 
@@ -336,6 +363,11 @@ class StreakService : Service() {
             return
         }
         cancelActiveScript()
+        // The inbox itself is unreadable: end the run without counting it against any chat.
+        if (!success && error.startsWith(BUSINESS_INBOX_ERROR)) {
+            abort(BUSINESS_INBOX_MESSAGE, retryReason = null)
+            return
+        }
         if (success) DebugLog.i(TAG, "Sent to $user") else DebugLog.w(TAG, "Failed for $user: $error")
         handleCallback(user, success, error)
     }
@@ -376,6 +408,7 @@ class StreakService : Service() {
         DebugLog.d(TAG, "Reloading TikTok before the next chat")
         pendingStep = step
         pageHandled = false
+        injectedOnBusinessInbox = false
         main.removeCallbacks(pageWatchdog)
         main.postDelayed(pageWatchdog, PAGE_TIMEOUT_MS)
         view.loadUrl(MESSAGES_URL)
@@ -460,6 +493,9 @@ class StreakService : Service() {
                 Scheduler.armFromSettings(this)
                 tail = " Next try at the usual time."
             }
+        } else if (repo.settings().scheduled) {
+            // Nothing an hourly retry would fix, but the alarm that started this run is used up.
+            Scheduler.armFromSettings(this)
         }
         Notifications.status(this, "Streak run skipped", message + tail)
         cleanup()
@@ -542,6 +578,8 @@ class StreakService : Service() {
             DebugLog.w(TAG, "Ignoring a callback without a token ($userName)")
         }
     }
+
+    private fun isBusinessInbox(url: String): Boolean = url.substringBefore('?').contains(BUSINESS_INBOX_PATH)
 
     private fun clock(epochMs: Long): String =
         android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(epochMs))

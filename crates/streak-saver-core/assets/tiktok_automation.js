@@ -232,6 +232,61 @@
         return [];
     };
 
+    // ── Business Suite inbox ─────────────────────────────────────────────────
+    // TikTok sends some accounts from /messages to /business-suite/messages (upstream issue #35).
+    // That page is not the one this script was written for. The script still tries it with the same
+    // rule as everywhere else (nothing is typed until the chat header names the target), but when it
+    // cannot read the page at all it says so instead of blaming each friend, who would otherwise be
+    // switched off after three failed runs. It also writes down how the page is built, so support
+    // can be written from a real log. No message text is included in that description.
+    var BUSINESS_ERROR = 'Business Suite inbox: this app cannot read it yet';
+    var identifiedAChat = false;
+
+    var onBusinessInbox = function () {
+        return window.location.pathname.indexOf('/business-suite/') === 0;
+    };
+
+    var reportBusinessInbox = function () {
+        log('[BUSINESS] Page: ' + window.location.pathname);
+        var frames = document.querySelectorAll('iframe');
+        log('[BUSINESS] iframes: ' + frames.length);
+        for (var f = 0; f < frames.length && f < 10; f++) {
+            log('[BUSINESS] iframe src: ' + (frames[f].getAttribute('src') || '(none)').split(/[?#]/)[0].substring(0, 120));
+        }
+        log('[BUSINESS] contenteditable: ' + document.querySelectorAll('[contenteditable]').length +
+            ', textarea: ' + document.querySelectorAll('textarea').length);
+        dumpDataE2eValues();
+        var names = {};
+        var classed = document.querySelectorAll('[class]');
+        for (var i = 0; i < classed.length; i++) {
+            var parts = (classed[i].getAttribute('class') || '').split(/\s+/);
+            for (var j = 0; j < parts.length; j++) {
+                if (/chat|message|conversation|inbox|session|contact|editor|input|send/i.test(parts[j])) {
+                    names[parts[j].substring(0, 60)] = true;
+                }
+            }
+        }
+        var list = Object.keys(names).slice(0, 60);
+        for (var k = 0; k < list.length; k += 10) {
+            log('[BUSINESS] classes: ' + list.slice(k, k + 10).join(', '));
+        }
+        reportError(BUSINESS_ERROR);
+    };
+
+    // The Business Suite page is heavier than the normal inbox, so it gets 20 more seconds.
+    var waitForBusinessRows = function (triesLeft) {
+        later(function () {
+            chatItems = findChatItems();
+            if (chatItems.length > 0) {
+                startScan(chatItems);
+            } else if (triesLeft > 1) {
+                waitForBusinessRows(triesLeft - 1);
+            } else {
+                reportBusinessInbox();
+            }
+        }, 5000);
+    };
+
     var findChatListContainer = function (rows) {
         if (rows && rows.length > 0) {
             var parent = rows[0].parentElement;
@@ -353,6 +408,10 @@
     };
 
     var notFound = function (reason) {
+        if (onBusinessInbox() && !identifiedAChat) {
+            reportBusinessInbox();
+            return;
+        }
         log('[SCAN] Not found after ' + rowsSeenCount + ' chats (' + opened + ' opened): ' + reason);
         reportError('User not found in chat list (checked ' + rowsSeenCount + ' chats, ' + reason + ')');
     };
@@ -429,12 +488,18 @@
             log('[CHAT] Opening "' + (row.textContent || '').trim().substring(0, 30) + '" (pass ' + pass + ', ' + rowsSeenCount + ' chats seen)');
             openRow(row, function (name) {
                 rowNames[key] = name || '';
+                if (name) identifiedAChat = true;
                 if (name) checkedUsernames[name.toLowerCase().trim()] = true;
                 log('[CHAT] Open chat: "' + (name || '').substring(0, 40) + '" (target: "' + userName + '")');
                 if (isTargetUser(name)) {
                     found = true;
                     log('[CHAT] MATCH: found ' + (isGroup ? 'group' : 'target user') + ' "' + name + '"');
                     sendMessageViaButton();
+                    return;
+                }
+                // Three chats opened and none could be named: this page cannot be read.
+                if (onBusinessInbox() && !identifiedAChat && opened >= 3) {
+                    reportBusinessInbox();
                     return;
                 }
                 // Opening a chat can scroll the sidebar; put it back so no row is skipped.
@@ -1003,6 +1068,10 @@
             var messageInput = findMessageInput();
             if (!messageInput) {
                 log('[CHAT] Message input NOT found on page');
+                if (onBusinessInbox()) {
+                    reportBusinessInbox();
+                    return;
+                }
                 reportError('Message input not found');
                 return;
             }
@@ -1011,6 +1080,10 @@
             log('[CHAT] Found message input, typing...');
             typeMessage(messageInput, function (ok) {
                 if (!ok) {
+                    if (onBusinessInbox()) {
+                        reportBusinessInbox();
+                        return;
+                    }
                     reportError('Could not type the message');
                     return;
                 }
@@ -1073,6 +1146,11 @@
 
                     log('[CHECKPOINT-10S] Still zero items after 10s, running full diagnostics again...');
                     dumpFullDiagnostics();
+                    if (onBusinessInbox()) {
+                        log('[CHECKPOINT-10S] Business Suite inbox, waiting longer');
+                        waitForBusinessRows(4);
+                        return;
+                    }
                     log('[CHECKPOINT-10S] Giving up - reporting error');
                     reportError('No chat items found after 10s wait');
 
