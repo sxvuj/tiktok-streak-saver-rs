@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sxvuj.streaksaver.data.RunWording
+import com.sxvuj.streaksaver.service.Scheduler
 import com.sxvuj.streaksaver.ui.theme.Fit
 
 @Composable
@@ -251,11 +252,13 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Next run", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     val next = settings.nextRunMs
+                    val appContext = LocalContext.current
+                    val retry = remember(next) { Scheduler.isRetryArmed(appContext, next ?: 0L) }
                     BlurCrossfadeText(
                         when {
                             !settings.scheduled -> "Automation is off"
                             next == null || next <= 0L -> if (ui.session.valid) "Not scheduled yet" else "Waiting for login"
-                            else -> "${formatDateTime(next)} (${relativeTime(next, now)})"
+                            else -> (if (retry) "Retry · " else "") + "${formatDateTime(next)} (${relativeTime(next, now)})"
                         },
                         style = MaterialTheme.typography.titleMedium,
                     )

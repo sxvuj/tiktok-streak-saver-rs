@@ -3,6 +3,18 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.3] - 2026-12-15
+
+Handling for accounts that TikTok sends to the Business Suite inbox, and two schedule hints from upstream v2.3.0. Upstream's switch to alarm-clock alarms was left out, because Android would treat every run as your next alarm ("Do Not Disturb until next alarm" would end there).
+
+### Added
+- **Business Suite inbox handling.** TikTok sends some accounts from the normal messages page to `/business-suite/messages` ([upstream issue #35](https://github.com/Jon2G/TiktokStreakSaver/issues/35)). The app used to wait there until it timed out. It now tries the page, and when it cannot read it, ends the run with a message that says what to do. No chat gets a failure strike for this. The Live Log records how that page is built, without message text. **Sending from the Business Suite inbox is not confirmed to work:** it has not been tried on an account that gets it.
+- A warning in Settings when the fixed daily time is after 9:00 PM, because hourly retries would run past midnight (upstream v2.3.0).
+- "Retry ·" before the next run on Today when the armed alarm is an hourly retry (upstream v2.3.0).
+
+### Fixed
+- **The schedule could stop after a run that was skipped with no retry**, such as an expired login. The alarm that started the run was used up and no new one was armed until the app was opened.
+
 ## [1.6.2] - 2026-12-09
 
 A fix for the last message of a run getting lost although History said it was sent.

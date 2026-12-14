@@ -142,35 +142,46 @@ fun SettingsScreen(
                     ) { fixedTime ->
                         if (fixedTime) {
                             val timeSource = remember { MutableInteractionSource() }
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .bleedX(RowBleed)
-                                    .popupSource(corner = 24.dp)
-                                    .pressScale(timeSource, 0.98f)
-                                    .clip(MaterialTheme.shapes.medium)
-                                    .clickable(
-                                        interactionSource = timeSource,
-                                        indication = LocalIndication.current,
-                                    ) { pickingTime = true }
-                                    .padding(horizontal = RowBleed, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Time of day", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                                    AnimatedContent(
-                                        targetState = formatClock(settings.fixedHour, settings.fixedMinute),
-                                        transitionSpec = { rollingText() },
-                                        label = "clock",
-                                    ) { clock ->
-                                        Text(
-                                            clock,
-                                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = colors.primary,
-                                        )
+                            Column {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .bleedX(RowBleed)
+                                        .popupSource(corner = 24.dp)
+                                        .pressScale(timeSource, 0.98f)
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .clickable(
+                                            interactionSource = timeSource,
+                                            indication = LocalIndication.current,
+                                        ) { pickingTime = true }
+                                        .padding(horizontal = RowBleed, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Time of day", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                                        AnimatedContent(
+                                            targetState = formatClock(settings.fixedHour, settings.fixedMinute),
+                                            transitionSpec = { rollingText() },
+                                            label = "clock",
+                                        ) { clock ->
+                                            Text(
+                                                clock,
+                                                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.primary,
+                                            )
+                                        }
                                     }
+                                    PillTonalButton("Change", onClick = { pickingTime = true })
                                 }
-                                PillTonalButton("Change", onClick = { pickingTime = true })
+                                // Same 3 hour margin as upstream v2.3.0: three hourly retries.
+                                if (settings.fixedHour * 60 + settings.fixedMinute > 21 * 60) {
+                                    Text(
+                                        "If a send fails at this time, the hourly retries run past midnight. " +
+                                            "Pick 9:00 PM or earlier to keep them on the same day.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.error,
+                                    )
+                                }
                             }
                         } else {
                             NudgeGroup {

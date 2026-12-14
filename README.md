@@ -82,7 +82,8 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 - **Interval or fixed time:** every 1 to 23 hours (default 23), or once a day at a fixed local time.
 - **Keeps its rhythm:** the next run is counted from the planned slot, not from when the last run finished, so the schedule never drifts later.
 - **Survives reboots:** the alarm is restored after a restart, an app update or a time zone change.
-- **Offline retry:** no network when a run is due means the run is skipped and retried an hour later.
+- **Offline retry:** no network when a run is due means the run is skipped and retried an hour later. Today marks an armed retry with **Retry ·**.
+- **Late time warning:** Settings warns when the fixed time is after 9:00 PM, because hourly retries would run past midnight.
 - **Low battery run:** an optional early run when the battery gets low, at most once a day.
 
 ### 2. 👥 Friends and groups
@@ -137,6 +138,17 @@ The app id is `com.sxvuj.streaksaver`, which is different from the original app,
 
 ---
 
+## 🏢 Business Suite Inbox
+
+TikTok sends some accounts from the normal messages page to a separate **Business Suite** inbox ([upstream issue #35](https://github.com/Jon2G/TiktokStreakSaver/issues/35)). Support for it is **not confirmed**: it has not been tried on an account that gets it.
+
+- The app tries the page, with the same rule as everywhere else: nothing is typed until the open chat matches the chat you chose.
+- If it cannot read the page, the run is skipped with instructions, and no chat is counted as failed.
+- **Possible workaround:** in the TikTok app open **Inbox**, tap the three dots, then **Switch inbox type > Personal** ([TikTok's help page](https://ads.tiktok.com/resources/help/article/how-to-switch-from-the-professional-inbox-to-personal-inbox?lang=en)). This removes the business inbox features, and it is not confirmed to change the web page.
+- If this happens to you, **Send logs** and [open an issue](https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml). The log records how the page is built, which is what support needs.
+
+---
+
 ## 🤓 Live Log & Bug Reports
 
 ### Where to find it
@@ -159,7 +171,7 @@ The report contains device and build details, a summary of your settings, record
 ## ⚙️ Settings Screen
 
 - **TikTok session card:** **Log in to TikTok**, **Verify** the session, **Log out**, and the name shown for your account.
-- **Automation:** **Background automation** on or off, an interval in hours or **Send at a fixed time** (your phone's local time).
+- **Automation:** **Background automation** on or off, an interval in hours or **Send at a fixed time** (your phone's local time, with a warning after 9:00 PM).
 - **Messages:** **Random messages** on or off and **Edit messages** (the message editor).
 - **Chat order:** Mixed, Friends first or Groups first.
 - **Skip chats that can't be found:** keep going when a chat is missing instead of stopping the run.
@@ -214,6 +226,7 @@ Alarm fires (or you tap Run now)
    -> checks the network and the TikTok session (problems are logged in History)
    -> RustCore RunSession plans the run: enabled chats, skipping anyone messaged recently
    -> a headless WebView loads tiktok.com/messages
+      (some accounts land on the Business Suite inbox instead, see above)
    -> for each chat: inject the page script, report the result back to RunSession
       (retries, counters and the three-strikes rule are handled in Rust)
    -> after the last message, TikTok stays open 15 more seconds so the upload can finish
@@ -340,7 +353,7 @@ Tag builds refuse to run without the signing secrets. Branch and pull request bu
 | **App id** | `com.sxvuj.streaksaver` (installs next to the original app) |
 | **Permissions** | Internet, network state, notifications, foreground service (data sync), wake lock, exact alarms, boot completed |
 | **Page size** | 16 KB aligned native libraries (Android 15 and 16 ready) |
-| **TikTok** | Web app at tiktok.com/messages, signed in once in the app |
+| **TikTok** | Web app at tiktok.com/messages, signed in once in the app. [Business Suite inbox](#-business-suite-inbox) not confirmed |
 | **Tested on** | Android emulator API 34 in CI; real phones up to Android 16 |
 
 ### Differences from the original app
@@ -350,7 +363,7 @@ Tag builds refuse to run without the signing secrets. Branch and pull request bu
 | **Language** | C# on .NET MAUI | Rust core with a Kotlin and Compose shell |
 | **App id** | `com.jon2g.tiktokstreaksaver` | `com.sxvuj.streaksaver` |
 | **App name** | Streak Saver | Streak Saver RS |
-| **Version** | 2.2.0 | started at 1.0.0 (now 1.6.2) |
+| **Version** | 2.3.0 | started at 1.0.0 (now 1.6.3) |
 | **Platforms** | Android, experimental iOS | Android |
 | **Update source** | Jon2G releases | this repository's releases |
 

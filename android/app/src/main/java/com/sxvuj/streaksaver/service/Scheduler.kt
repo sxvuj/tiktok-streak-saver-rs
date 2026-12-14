@@ -78,6 +78,10 @@ object Scheduler {
         return PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    /** True when the armed alarm is an hourly retry that comes before the normal slot. */
+    fun isRetryArmed(context: Context, nextRunMs: Long): Boolean =
+        nextRunMs > 0L && nextRunMs < slotMs(context) - 1_000L
+
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
