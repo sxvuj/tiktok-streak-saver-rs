@@ -19,7 +19,9 @@ function render(user, msg, isGroup, displayName) {
 }
 
 // opts: count, virtual (bool), overscan, firstBatch, batch, loadDelay, clickDelay, wrapper (bool),
-//       blankHeaderWhileLoading (bool), names (fn i -> nickname)
+//       blankHeaderWhileLoading (bool), names (fn i -> nickname), changedHeader (bool),
+//       newLayout (bool: header read from data-e2e parts, as TikTok has it since 25 Dec 2026),
+//       groups (chat indexes), idText (fn username -> header text), memberInThread (username)
 function makePage(opts) {
   const count = opts.count;
   const chats = [];
@@ -83,6 +85,12 @@ function makePage(opts) {
     box.textContent = '';
   });
 
+  // TikTok renamed the chat header: chats still open, but none of the known selectors match.
+  if (opts.changedHeader) {
+    header.removeAttribute('data-e2e');
+    header.setAttribute('class', 'css-1abc-DivTitleBar');
+  }
+
   // Optional wrapper whose data-e2e also contains "conversation" (a broad selector matches it).
   if (opts.wrapper) list.setAttribute('data-e2e', 'conversation-list');
 
@@ -113,8 +121,28 @@ function makePage(opts) {
       }, opts.loadDelay || 0);
     }
   }
+  function openChatNewLayout(i) {
+    header.removeAttribute('data-e2e');
+    header.innerHTML = '';
+    const part = (tag, e2e, text) => {
+      const el = d.createElement(tag); el.setAttribute('data-e2e', e2e); el.textContent = text; return el;
+    };
+    header.appendChild(part('img', 'top-chat-avatar', ''));
+    header.appendChild(part('p', 'dm-new-chat-nickname', chats[i].name));
+    if (!(opts.groups || []).includes(i)) {
+      const text = opts.idText ? opts.idText(chats[i].username) : '@' + chats[i].username;
+      header.appendChild(part('p', 'chat-uniqueid', text));
+    }
+    thread.setAttribute('data-e2e', 'dm-new-message-list');
+    thread.innerHTML = '';
+    // A message can name its sender with the same label the header uses.
+    if (opts.memberInThread) thread.appendChild(part('p', 'chat-uniqueid', '@' + opts.memberInThread));
+    state.sent[i].forEach(t => { const p = d.createElement('p'); p.textContent = t; thread.appendChild(p); });
+    box.textContent = '';
+  }
   function openChat(i) {
     state.open = i;
+    if (opts.newLayout) return openChatNewLayout(i);
     header.innerHTML = '';
     const a = d.createElement('a'); a.setAttribute('href', '/@' + chats[i].username); a.textContent = chats[i].name; header.appendChild(a);
     thread.innerHTML = '';
@@ -159,8 +187,8 @@ function makePage(opts) {
     result: (tok, user, ok, err) => state.results.push({ tok, user, ok, err, at: now }),
     onMessageSent: (user, ok, err) => state.results.push({ tok: null, user, ok, err, at: now }),
   };
-  function inject(token, user, msg, displayName) {
-    w.eval("window.__streakToken='" + token + "';" + render(user, msg, false, displayName));
+  function inject(token, user, msg, displayName, isGroup) {
+    w.eval("window.__streakToken='" + token + "';" + render(user, msg, !!isGroup, displayName));
   }
   return { w, d, state, advance, inject, chats, list, get now() { return now; } };
 }
@@ -265,6 +293,61 @@ function run(p, ms) { p.advance(ms || 8 * 60 * 1000); return p.state.results[0] 
   check('K missing friend: not found reported', !r.ok && /^User not found in chat list/.test(r.err || ''), r);
   check('K missing friend: error says how many chats were checked', /checked 50 chats/.test(r.err || ''), r);
   check('K missing friend: nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent.map(s => s.length));
+}
+
+// L. Unknown header markup: chats open but cannot be named. Not "not found" (that would switch
+// every friend off after three runs), nothing sent, and the page layout is written down.
+{
+  const p = makePage({ count: 30, virtual: true, changedHeader: true });
+  p.inject('l', 'user5', 'api', 'Nick 5');
+  const r = run(p);
+  check('L unreadable header: its own error, not "not found"', !r.ok && /^Could not read the chat header/.test(r.err || ''), r);
+  check('L unreadable header: gives up after three chats', p.state.clicks <= 6, p.state.clicks);
+  check('L unreadable header: nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent.map(s => s.length));
+  const diag = p.state.log.filter(l => l.includes('[HEADER-DIAG]')).join('\n');
+  check('L unreadable header: layout logged without names', /DivTitleBar/.test(diag) && !/user\d|Nick|last message/.test(diag), diag);
+}
+
+// M. New header: no chat-header and no ChatHeader class, the username is in chat-uniqueid.
+{
+  const p = makePage({ count: 40, virtual: true, newLayout: true, clickDelay: 1000 });
+  p.inject('m', 'user25', 'api', 'user25');
+  const r = run(p);
+  check('M new header: friend is found and gets the message', r.ok && sentOnlyTo(p, 25, 'api'), [r, p.state.log.slice(-6)]);
+}
+
+// N. New header: a sender named in the messages of another chat is not that chat.
+{
+  const p = makePage({ count: 30, virtual: true, newLayout: true, memberInThread: 'user12' });
+  p.inject('n', 'user12', 'api', 'user12');
+  const r = run(p);
+  check('N new header: a username inside the messages is ignored', r.ok && sentOnlyTo(p, 12, 'api'), [r, p.state.sent.map(s => s.length)]);
+}
+
+// O. New header, group: found by its title. A friend whose nickname contains it gets nothing.
+{
+  const p = makePage({ count: 30, virtual: true, newLayout: true, groups: [20],
+    names: i => i === 3 ? 'best squad fan' : i === 20 ? 'best squad' : 'Nick ' + i });
+  p.inject('o', 'best squad', 'api', 'best squad', true);
+  const r = run(p);
+  check('O new header: the group gets the message, not the similar friend', r.ok && sentOnlyTo(p, 20, 'api'), [r, p.state.sent.map(s => s.length), p.state.log.slice(-6)]);
+}
+
+// P. New header whose username text is not what is expected: stop, do not report "not found".
+{
+  const p = makePage({ count: 30, virtual: true, newLayout: true, idText: u => u + ' is active now' });
+  p.inject('p', 'user20', 'api', 'user20');
+  const r = run(p);
+  check('P unexpected username text: header error after eight chats', !r.ok && /^Could not read the chat header/.test(r.err || '') && p.state.clicks <= 16, [r, p.state.clicks]);
+  check('P unexpected username text: nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent.map(s => s.length));
+}
+
+// Q. New header, friend not in the list: still an ordinary "not found".
+{
+  const p = makePage({ count: 20, virtual: true, newLayout: true });
+  p.inject('q', 'ghost', 'api', 'ghost');
+  const r = run(p);
+  check('Q new header: a missing friend is still "not found"', !r.ok && /^User not found in chat list/.test(r.err || ''), r);
 }
 
 const failed = results.filter(r => !r.ok).length;

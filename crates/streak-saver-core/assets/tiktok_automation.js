@@ -256,20 +256,7 @@
         log('[BUSINESS] contenteditable: ' + document.querySelectorAll('[contenteditable]').length +
             ', textarea: ' + document.querySelectorAll('textarea').length);
         dumpDataE2eValues();
-        var names = {};
-        var classed = document.querySelectorAll('[class]');
-        for (var i = 0; i < classed.length; i++) {
-            var parts = (classed[i].getAttribute('class') || '').split(/\s+/);
-            for (var j = 0; j < parts.length; j++) {
-                if (/chat|message|conversation|inbox|session|contact|editor|input|send/i.test(parts[j])) {
-                    names[parts[j].substring(0, 60)] = true;
-                }
-            }
-        }
-        var list = Object.keys(names).slice(0, 60);
-        for (var k = 0; k < list.length; k += 10) {
-            log('[BUSINESS] classes: ' + list.slice(k, k + 10).join(', '));
-        }
+        dumpClassNames('[BUSINESS]', /chat|message|conversation|inbox|session|contact|editor|input|send/i);
         reportError(BUSINESS_ERROR);
     };
 
@@ -285,6 +272,77 @@
                 reportBusinessInbox();
             }
         }, 5000);
+    };
+
+    // ── Unreadable chat header ───────────────────────────────────────────────
+    // When chats are clicked but none of them ever shows a header this script knows, the page has
+    // changed. Calling every friend "not found" would switch their chats off after three runs, so
+    // this ends with its own error and writes down how the page is built. No message text.
+    var HEADER_ERROR = 'Could not read the chat header (TikTok may have changed its page)';
+    var BLIND_OPEN_LIMIT = 3;     // opened chats and never any header
+    var NAMELESS_OPEN_LIMIT = 8;  // headers, but never a username (higher: groups have none)
+    var headerSeen = false;
+    var usernameRead = false;
+
+    var describeNode = function (el) {
+        var text = el.tagName.toLowerCase();
+        var e2e = el.getAttribute('data-e2e');
+        if (e2e) text += '[' + e2e + ']';
+        var cls = (el.getAttribute('class') || '').trim();
+        if (cls) text += '.' + cls.split(/\s+/).join('.').substring(0, 70);
+        return text;
+    };
+
+    // An element and its parents, nearest first. Tags, data-e2e and class names only.
+    var chainOf = function (el) {
+        var parts = [];
+        while (el && el !== document.body && parts.length < 7) {
+            parts.push(describeNode(el));
+            el = el.parentElement;
+        }
+        return parts.join(' < ');
+    };
+
+    var reportUnreadableHeader = function () {
+        log('[HEADER-DIAG] Page: ' + window.location.pathname);
+        var boxes = document.querySelectorAll('[contenteditable="true"], textarea');
+        log('[HEADER-DIAG] message boxes: ' + boxes.length);
+        for (var b = 0; b < boxes.length && b < 3; b++) {
+            log('[HEADER-DIAG] box: ' + chainOf(boxes[b]));
+        }
+        var links = document.querySelectorAll('a[href*="/@"]');
+        log('[HEADER-DIAG] profile links: ' + links.length);
+        var shown = 0;
+        for (var i = 0; i < links.length && shown < 12; i++) {
+            if (links[i].closest('nav, [data-e2e^="nav-"], [data-e2e^="collapsed-following"]')) continue;
+            log('[HEADER-DIAG] link: ' + chainOf(links[i]));
+            shown++;
+        }
+        ['chat-uniqueid', 'dm-new-chat-nickname'].forEach(function (name) {
+            var found = headerParts(name);
+            if (found.length) {
+                log('[HEADER-DIAG] ' + name + ': ' + chainOf(found[0]));
+                log('[HEADER-DIAG] ' + name + ' reads "' + plainText(found[0]).substring(0, 40) + '"');
+            }
+        });
+        dumpDataE2eValues();
+        dumpClassNames('[HEADER-DIAG]', /chat|message|conversation|header|nickname|title|editor|input|send/i);
+        reportError(HEADER_ERROR);
+    };
+
+    var dumpClassNames = function (tag, pattern) {
+        var names = {};
+        var classed = document.querySelectorAll('[class]');
+        for (var i = 0; i < classed.length; i++) {
+            var parts = (classed[i].getAttribute('class') || '').split(/\s+/);
+            for (var j = 0; j < parts.length; j++) {
+                if (pattern.test(parts[j])) names[parts[j].substring(0, 60)] = true;
+            }
+        }
+        var list = Object.keys(names).slice(0, 60);
+        for (var k = 0; k < list.length; k += 10) {
+            log(tag + ' classes: ' + list.slice(k, k + 10).join(', '));
+        }
     };
 
     var findChatListContainer = function (rows) {
@@ -332,6 +390,47 @@
         return squash(row.textContent).toLowerCase();
     };
 
+    // On 25 Dec 2026 TikTok dropped the readable class names ("ChatHeader") this script went by.
+    // The header is now read from its data-e2e parts. The message list is always left out: a
+    // message there can name its sender, and in a group that sender is not the chat.
+    var MESSAGE_AREA = '[data-e2e="dm-new-message-list"], [data-e2e="dm-new-chat-item"]';
+
+    var headerParts = function (name) {
+        var all = document.querySelectorAll('[data-e2e="' + name + '"]');
+        var parts = [];
+        for (var i = 0; i < all.length; i++) {
+            if (!all[i].closest(MESSAGE_AREA)) parts.push(all[i]);
+        }
+        return parts;
+    };
+
+    var plainText = function (el) {
+        return (el.textContent || '').replace(/[\u200B-\u200F\u2066-\u2069\uFEFF]/g, '').trim();
+    };
+
+    // The @username in a chat-uniqueid element, or '' unless it is unmistakably one username.
+    var usernameIn = function (el) {
+        var link = el.closest('a[href*="/@"]') || el.querySelector('a[href*="/@"]');
+        var match = link && (link.getAttribute('href') || '').match(/\/@([^\/?#]+)/);
+        var linked = match ? match[1] : '';
+        var text = plainText(el).replace(/^@/, '');
+        if (!/^[A-Za-z0-9._]+$/.test(text)) return linked;
+        if (linked && linked.toLowerCase() !== text.toLowerCase()) return '';
+        return text;
+    };
+
+    // null when the header has no chat-uniqueid, '' when it cannot be trusted.
+    var headerUsername = function () {
+        var ids = headerParts('chat-uniqueid');
+        if (!ids.length) return null;
+        var name = usernameIn(ids[0]);
+        for (var i = 1; i < ids.length; i++) {
+            if (usernameIn(ids[i]).toLowerCase() !== name.toLowerCase()) return '';
+        }
+        return name;
+    };
+
+    // The older header, found by class name. Kept in case TikTok puts it back.
     var findChatHeader = function () {
         return document.querySelector('[data-e2e="chat-header"]') ||
             document.querySelector('[class*="ChatHeader"]') ||
@@ -341,6 +440,11 @@
 
     // What the header shows right now, without logging (used while waiting for a chat to open).
     var headerSignature = function () {
+        var parts = headerParts('chat-uniqueid').concat(headerParts('dm-new-chat-nickname'));
+        if (parts.length) {
+            var shown = parts.map(plainText);
+            return shown.join('') === '' ? '' : shown.join('|');
+        }
         var header = findChatHeader();
         if (!header) return '';
         var link = header.querySelector('a[href*="/@"]');
@@ -373,6 +477,7 @@
     // previous chat's header on slow phones, so the friend's row was passed over.
     var openRow = function (row, done) {
         var before = headerSignature();
+        if (before !== '') headerSeen = true;
         var clicks = 0;
         var waited = 0;
         var click = function () {
@@ -382,7 +487,11 @@
         var poll = function () {
             waited += 250;
             var sig = headerSignature();
-            if (sig !== '' && sig !== before) {
+            if (sig !== '') headerSeen = true;
+            // The nickname can render before the username: wait a little for both.
+            var halfDrawn = !isGroup && waited < 2500 &&
+                headerParts('dm-new-chat-nickname').length > 0 && !headerUsername();
+            if (sig !== '' && sig !== before && !halfDrawn) {
                 // Give the header one more moment to finish rendering.
                 later(function () {
                     done(currentChatName());
@@ -502,6 +611,12 @@
                     reportBusinessInbox();
                     return;
                 }
+                if (name && !isGroup) usernameRead = true;
+                if ((!headerSeen && opened >= BLIND_OPEN_LIMIT) ||
+                    (!isGroup && !usernameRead && opened >= NAMELESS_OPEN_LIMIT)) {
+                    reportUnreadableHeader();
+                    return;
+                }
                 // Opening a chat can scroll the sidebar; put it back so no row is skipped.
                 if (container && container.isConnected && container.scrollTop !== pos) {
                     container.scrollTop = pos;
@@ -600,6 +715,15 @@
     // page: message avatars link to their sender, so in a group any member's link would make the
     // group pass as that person's direct message.
     var findCurrentChatUsername = function () {
+        var shown = headerUsername();
+        if (shown !== null) {
+            log('[HEADER] Username in header: "' + shown + '"');
+            return shown;
+        }
+        if (headerParts('dm-new-chat-nickname').length) {
+            log('[HEADER] No username in the chat header (a group, or still loading)');
+            return '';
+        }
         var header = findChatHeader();
         if (!header) {
             log('[HEADER] No ChatHeader element found on page');
@@ -625,6 +749,18 @@
 
     // Get the header text for group matching (no profile link needed)
     var findCurrentChatName = function () {
+        var nicknames = headerParts('dm-new-chat-nickname');
+        var ids = headerParts('chat-uniqueid');
+        if (nicknames.length || ids.length) {
+            // An @ or a username means a direct message, whatever else the header says.
+            if (headerUsername() || ids.some(function (id) { return plainText(id).charAt(0) === '@'; })) {
+                log('[HEADER] Detected as DM (has a username)');
+                return '';
+            }
+            var title = nicknames.length ? plainText(nicknames[0]) : '';
+            log('[HEADER] Treating as a group (no username): "' + title.substring(0, 30) + '"');
+            return title;
+        }
         var header = document.querySelector('[data-e2e="chat-header"]') ||
             document.querySelector('[class*="ChatHeader"]') ||
             document.querySelector('[class*="chatHeader"]') ||

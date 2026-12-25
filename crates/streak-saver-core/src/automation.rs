@@ -425,7 +425,13 @@ impl RunStateMachine {
         self.record_failure(&current, error_message, now, all_friends);
 
         if !self.config.skip_unreachable_users {
-            self.cursor = self.targets.len();
+            // The run ends here; the chats after this one are listed, not left out silently.
+            self.advance_cursor();
+            self.skip_remaining(
+                "the run stopped at the first failed chat (\"Skip chats that can't be found\" is off)",
+                false,
+                now,
+            );
             return self.build_complete_action();
         }
 
@@ -734,6 +740,33 @@ mod tests {
         // 1 h rhythm: at 07:00 the next regular run is 08:00.
         let plan = plan_at(&f, ts(7), ts(8), 60);
         assert_eq!(plan.targets.len(), 1);
+    }
+
+    #[test]
+    fn stopping_at_the_first_failure_lists_the_chats_not_reached() {
+        let mut friends = vec![
+            FriendConfig::new_friend("f1", "ghost", "Ghost"),
+            FriendConfig::new_friend("f2", "second", "Second"),
+        ];
+        let plan = build_run_plan(&friends, None, ChatPriority::Mixed, ts(10));
+        let config = AutomationConfig {
+            skip_unreachable_users: false,
+            ..plain_config(0)
+        };
+        let mut sm = RunStateMachine::new(plan, config, ts(10));
+        let _ = sm.next_action();
+        let done = sm.handle_callback("ghost", false, ERR_USER_NOT_FOUND, ts(10), &mut friends);
+        assert!(matches!(done, AutomationAction::Complete { .. }));
+        let result = sm.finish(ts(11));
+        assert_eq!(result.friend_results.len(), 2);
+        assert_eq!(result.friend_results[1].username, "second");
+        assert!(result.friend_results[1]
+            .error_message
+            .as_deref()
+            .unwrap_or_default()
+            .starts_with("Not attempted:"));
+        assert!(friends[1].is_enabled);
+        assert_eq!(friends[1].consecutive_failures, 0);
     }
 
     #[test]
