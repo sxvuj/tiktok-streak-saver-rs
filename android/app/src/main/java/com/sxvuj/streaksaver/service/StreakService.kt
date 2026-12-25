@@ -54,6 +54,12 @@ class StreakService : Service() {
 
         /** How the page script starts its error when it cannot read the Business Suite inbox. */
         private const val BUSINESS_INBOX_ERROR = "Business Suite inbox"
+        /** How the page script starts its error when no opened chat shows a header it knows. */
+        private const val HEADER_ERROR = "Could not read the chat header"
+        private const val HEADER_MESSAGE =
+            "Could not read TikTok's chat page, which may have changed. No chat was switched off. " +
+                "Send today's streaks in the TikTok app and share a bug report."
+
         private const val BUSINESS_INBOX_MESSAGE =
             "TikTok opened the Business Suite inbox, which this app cannot read yet. " +
                 "In the TikTok app open Inbox, tap the three dots, choose Switch inbox type, then Personal."
@@ -366,6 +372,12 @@ class StreakService : Service() {
         // The inbox itself is unreadable: end the run without counting it against any chat.
         if (!success && error.startsWith(BUSINESS_INBOX_ERROR)) {
             abort(BUSINESS_INBOX_MESSAGE, retryReason = null)
+            return
+        }
+        // Every other chat would fail the same way. Retried, in case TikTok puts the page back.
+        if (!success && error.startsWith(HEADER_ERROR)) {
+            DebugLog.w(TAG, "Failed for $user: $error")
+            abort(HEADER_MESSAGE, retryReason = "send_error")
             return
         }
         if (success) DebugLog.i(TAG, "Sent to $user") else DebugLog.w(TAG, "Failed for $user: $error")

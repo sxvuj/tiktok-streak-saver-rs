@@ -19,7 +19,7 @@ function render(user, msg, isGroup, displayName) {
 }
 
 // opts: count, virtual (bool), overscan, firstBatch, batch, loadDelay, clickDelay, wrapper (bool),
-//       blankHeaderWhileLoading (bool), names (fn i -> nickname)
+//       blankHeaderWhileLoading (bool), names (fn i -> nickname), changedHeader (bool)
 function makePage(opts) {
   const count = opts.count;
   const chats = [];
@@ -82,6 +82,12 @@ function makePage(opts) {
     const p = d.createElement('p'); p.textContent = t; thread.appendChild(p);
     box.textContent = '';
   });
+
+  // TikTok renamed the chat header: chats still open, but none of the known selectors match.
+  if (opts.changedHeader) {
+    header.removeAttribute('data-e2e');
+    header.setAttribute('class', 'css-1abc-DivTitleBar');
+  }
 
   // Optional wrapper whose data-e2e also contains "conversation" (a broad selector matches it).
   if (opts.wrapper) list.setAttribute('data-e2e', 'conversation-list');
@@ -265,6 +271,19 @@ function run(p, ms) { p.advance(ms || 8 * 60 * 1000); return p.state.results[0] 
   check('K missing friend: not found reported', !r.ok && /^User not found in chat list/.test(r.err || ''), r);
   check('K missing friend: error says how many chats were checked', /checked 50 chats/.test(r.err || ''), r);
   check('K missing friend: nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent.map(s => s.length));
+}
+
+// L. Unknown header markup: chats open but cannot be named. Not "not found" (that would switch
+// every friend off after three runs), nothing sent, and the page layout is written down.
+{
+  const p = makePage({ count: 30, virtual: true, changedHeader: true });
+  p.inject('l', 'user5', 'api', 'Nick 5');
+  const r = run(p);
+  check('L unreadable header: its own error, not "not found"', !r.ok && /^Could not read the chat header/.test(r.err || ''), r);
+  check('L unreadable header: gives up after three chats', p.state.clicks <= 6, p.state.clicks);
+  check('L unreadable header: nothing sent', p.state.sent.every(s => s.length === 0), p.state.sent.map(s => s.length));
+  const diag = p.state.log.filter(l => l.includes('[HEADER-DIAG]')).join('\n');
+  check('L unreadable header: layout logged without names', /DivTitleBar/.test(diag) && !/user\d|Nick|last message/.test(diag), diag);
 }
 
 const failed = results.filter(r => !r.ok).length;

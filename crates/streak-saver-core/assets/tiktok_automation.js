@@ -256,20 +256,7 @@
         log('[BUSINESS] contenteditable: ' + document.querySelectorAll('[contenteditable]').length +
             ', textarea: ' + document.querySelectorAll('textarea').length);
         dumpDataE2eValues();
-        var names = {};
-        var classed = document.querySelectorAll('[class]');
-        for (var i = 0; i < classed.length; i++) {
-            var parts = (classed[i].getAttribute('class') || '').split(/\s+/);
-            for (var j = 0; j < parts.length; j++) {
-                if (/chat|message|conversation|inbox|session|contact|editor|input|send/i.test(parts[j])) {
-                    names[parts[j].substring(0, 60)] = true;
-                }
-            }
-        }
-        var list = Object.keys(names).slice(0, 60);
-        for (var k = 0; k < list.length; k += 10) {
-            log('[BUSINESS] classes: ' + list.slice(k, k + 10).join(', '));
-        }
+        dumpClassNames('[BUSINESS]', /chat|message|conversation|inbox|session|contact|editor|input|send/i);
         reportError(BUSINESS_ERROR);
     };
 
@@ -285,6 +272,68 @@
                 reportBusinessInbox();
             }
         }, 5000);
+    };
+
+    // ── Unreadable chat header ───────────────────────────────────────────────
+    // When chats are clicked but none of them ever shows a header this script knows, the page has
+    // changed. Calling every friend "not found" would switch their chats off after three runs, so
+    // this ends with its own error and writes down how the page is built. No message text.
+    var HEADER_ERROR = 'Could not read the chat header (TikTok may have changed its page)';
+    var BLIND_OPEN_LIMIT = 3;
+    var headerSeen = false;
+
+    var describeNode = function (el) {
+        var text = el.tagName.toLowerCase();
+        var e2e = el.getAttribute('data-e2e');
+        if (e2e) text += '[' + e2e + ']';
+        var cls = (el.getAttribute('class') || '').trim();
+        if (cls) text += '.' + cls.split(/\s+/).join('.').substring(0, 70);
+        return text;
+    };
+
+    // An element and its parents, nearest first. Tags, data-e2e and class names only.
+    var chainOf = function (el) {
+        var parts = [];
+        while (el && el !== document.body && parts.length < 7) {
+            parts.push(describeNode(el));
+            el = el.parentElement;
+        }
+        return parts.join(' < ');
+    };
+
+    var reportUnreadableHeader = function () {
+        log('[HEADER-DIAG] Page: ' + window.location.pathname);
+        var boxes = document.querySelectorAll('[contenteditable="true"], textarea');
+        log('[HEADER-DIAG] message boxes: ' + boxes.length);
+        for (var b = 0; b < boxes.length && b < 3; b++) {
+            log('[HEADER-DIAG] box: ' + chainOf(boxes[b]));
+        }
+        var links = document.querySelectorAll('a[href*="/@"]');
+        log('[HEADER-DIAG] profile links: ' + links.length);
+        var shown = 0;
+        for (var i = 0; i < links.length && shown < 12; i++) {
+            if (links[i].closest('nav, [data-e2e^="nav-"], [data-e2e^="collapsed-following"]')) continue;
+            log('[HEADER-DIAG] link: ' + chainOf(links[i]));
+            shown++;
+        }
+        dumpDataE2eValues();
+        dumpClassNames('[HEADER-DIAG]', /chat|message|conversation|header|nickname|title|editor|input|send/i);
+        reportError(HEADER_ERROR);
+    };
+
+    var dumpClassNames = function (tag, pattern) {
+        var names = {};
+        var classed = document.querySelectorAll('[class]');
+        for (var i = 0; i < classed.length; i++) {
+            var parts = (classed[i].getAttribute('class') || '').split(/\s+/);
+            for (var j = 0; j < parts.length; j++) {
+                if (pattern.test(parts[j])) names[parts[j].substring(0, 60)] = true;
+            }
+        }
+        var list = Object.keys(names).slice(0, 60);
+        for (var k = 0; k < list.length; k += 10) {
+            log(tag + ' classes: ' + list.slice(k, k + 10).join(', '));
+        }
     };
 
     var findChatListContainer = function (rows) {
@@ -373,6 +422,7 @@
     // previous chat's header on slow phones, so the friend's row was passed over.
     var openRow = function (row, done) {
         var before = headerSignature();
+        if (before !== '') headerSeen = true;
         var clicks = 0;
         var waited = 0;
         var click = function () {
@@ -382,6 +432,7 @@
         var poll = function () {
             waited += 250;
             var sig = headerSignature();
+            if (sig !== '') headerSeen = true;
             if (sig !== '' && sig !== before) {
                 // Give the header one more moment to finish rendering.
                 later(function () {
@@ -500,6 +551,10 @@
                 // Three chats opened and none could be named: this page cannot be read.
                 if (onBusinessInbox() && !identifiedAChat && opened >= 3) {
                     reportBusinessInbox();
+                    return;
+                }
+                if (!headerSeen && opened >= BLIND_OPEN_LIMIT) {
+                    reportUnreadableHeader();
                     return;
                 }
                 // Opening a chat can scroll the sidebar; put it back so no row is skipped.

@@ -3,6 +3,17 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.6.4] - 2026-12-25
+
+For a TikTok page change that left the app unable to read who an opened chat belongs to. **This does not restore sending yet:** it stops the damage and records how the new page is built.
+
+### Fixed
+- **Every friend could be reported "not found" and switched off** when no opened chat showed a header the app knows. The run now ends after three such chats, with no failure strike for any chat.
+- With "Skip chats that can't be found" turned off, the chats after the first failure were missing from History. They are now listed as not attempted.
+
+### Added
+- When the header cannot be read, the log records how the page is built (tags, `data-e2e` and class names, no message text).
+
 ## [1.6.3] - 2026-12-15
 
 Handling for accounts that TikTok sends to the Business Suite inbox, and two schedule hints from upstream v2.3.0. Upstream's switch to alarm-clock alarms was left out, because Android would treat every run as your next alarm ("Do Not Disturb until next alarm" would end there).
