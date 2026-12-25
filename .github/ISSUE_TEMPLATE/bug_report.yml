@@ -1,19 +1,19 @@
 name: Bug report
-description: Something in Streak Saver RS does not work as it should.
+description: Report something in Streak Saver RS that doesn't work as expected.
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! The fastest way to a fix is a log file:
-        **Settings > Diagnostics > Send logs** in the app makes one. Save it, then drag it into the "Log file" box below.
-        The file has your device details, settings and the app log. It never contains your TikTok login or cookies, but it can contain the usernames of the chats you message.
+        Thank you for reporting a problem. A log file helps fix it faster.
+        To make one, open **Settings > Diagnostics** in the app, and tap **Send logs**. Then attach the file to the **Log file** field.
+        The file contains your device details, settings, and app log. It never contains your TikTok login or cookies, but it can contain the usernames of the chats that you message.
   - type: input
     id: version
     attributes:
       label: App version
-      description: Settings > About. Filled in for you when you open this form from the app.
+      description: Find it in Settings > About. The app fills this in when you open the form from the app.
       placeholder: "1.6.3"
     validations:
       required: true
@@ -28,13 +28,13 @@ body:
     id: device
     attributes:
       label: Phone
-      description: Maker and model, plus the ROM if it is a custom one.
+      description: Manufacturer and model. If you use a custom ROM, include its name.
       placeholder: "LGE LM-V600, crDroid"
   - type: textarea
     id: what-happened
     attributes:
       label: What happened?
-      description: What did you expect, and what did the app do instead?
+      description: What did you expect to happen, and what happened instead?
     validations:
       required: true
   - type: textarea
@@ -49,5 +49,5 @@ body:
     id: logs
     attributes:
       label: Log file
-      description: Drag the file from "Send logs" here, or paste the important lines.
+      description: Attach the file from Send logs, or paste the relevant lines.
       render: text

@@ -3,6 +3,16 @@
 All notable changes to Streak Saver RS are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+A new look for the app icon, the GitHub page, and the website.
+
+### Changed
+- **New app icon:** a flame with a chat bubble and a check mark, on a white background. The themed and notification icons match it.
+- The README is shorter, has one promo image, and links to new guides in `guides/`.
+- The website was redesigned. It now holds the screenshots.
+- Release text uses plain sentence case headings.
+
 ## [1.6.5] - 2026-12-25
 
 TikTok changed its messages page: the readable class names the app used to find the chat header are gone, so no friend could be recognised and nothing was sent.

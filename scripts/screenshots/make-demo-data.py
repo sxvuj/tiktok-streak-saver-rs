@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes made-up app data for the README screenshots.
+"""Writes made-up app data for the website and promo screenshots.
 
 Usage: make-demo-data.py OUT_DIR [--after-midnight UTC_OFFSET_HOURS]
 
