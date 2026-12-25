@@ -122,7 +122,7 @@ jobs:
       # Release builds (version tags) must be signed with the permanent key from the repository
       # secrets, otherwise users could not update over an older install and the signature would
       # change every release. Branch and pull request builds fall back to a throwaway key so they
-      # still produce a test APK. See README, "Release signing" and scripts/make-keystore.sh.
+      # still produce a test APK. See guides/build.md and scripts/make-keystore.sh.
       - name: Prepare release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -199,7 +199,7 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
-      # A debug build of the same code, only for the README screenshots: debug builds let the
+      # A debug build of the same code, only for the screenshots: debug builds let the
       # screenshot script load demo data with `adb shell run-as`. Never published.
       - name: Assemble debug APK for screenshots
         if: env.RELEASE_TAG == ''
@@ -246,8 +246,8 @@ jobs:
           if-no-files-found: ignore
 
   screenshots:
-    # Fresh README screenshots from an emulator, with made-up demo data. Download the
-    # "screenshots" artifact and copy the PNGs into docs/screenshots to update the README.
+    # Fresh screenshots from an emulator, with made-up demo data. Download the
+    # "screenshots" artifact and copy the PNGs into docs/screenshots. See guides/build.md.
     if: github.ref_type != 'tag' && inputs.release_tag == ''
     needs: android-apk
     runs-on: ubuntu-latest
