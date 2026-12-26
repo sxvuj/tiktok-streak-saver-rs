@@ -209,13 +209,21 @@ tap "Live log" && sleep 2 && shot "live-log"
 adb shell input keyevent 4
 sleep 1
 
-# Wallpaper colors, the one color setting.
+# Wallpaper colors, the one color setting. A green system palette makes the change easy to see.
+adb shell "settings put secure theme_customization_overlay_packages '{\"android.theme.customization.system_palette\":\"3A7D44\",\"android.theme.customization.accent_color\":\"3A7D44\",\"android.theme.customization.color_source\":\"preset\"}'"
+sleep 5
+# Flips the switch. The extra swipe lifts its row clear of the floating bottom bar.
+flip_dynamic() {
+  tab 3 "Settings"
+  scroll_to "System (Dynamic)" && adb shell input swipe 540 1500 540 1150 400 && sleep 1 && tap "System (Dynamic)"
+}
 launch
-tab 3 "Settings"
-scroll_to "System (Dynamic)"
-tap "System (Dynamic)" && sleep 2 && shot "dynamic-color"
+flip_dynamic
+tab 0 "Today"; shot "dynamic-color"
 # Back to the built-in palette so the dark shots keep it.
-tap "System (Dynamic)" && sleep 1
+flip_dynamic
+adb shell settings delete secure theme_customization_overlay_packages
+sleep 5
 
 adb shell cmd uimode night yes
 sleep 2
