@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            StreakTheme(dynamicColor = model.dynamicColor, accent = model.accent) {
+            StreakTheme(dynamicColor = model.dynamicColor) {
                 AppRoot(
                     model = model,
                     onLogin = { loginLauncher.launch(Intent(this, LoginWebViewActivity::class.java)) },
@@ -145,9 +145,6 @@ private val TABS = listOf(
 /** Destination id for the message editor, shown over the tabs. */
 private const val EDITOR = -1
 
-/** Destination id for the Colors screen, opened from Settings. */
-private const val COLORS = -2
-
 /** Height of the floating bar (pill plus padding) and the gap below it, so screens can end above it. */
 private val BAR_HEIGHT = 60.dp
 private val BAR_GAP = 12.dp
@@ -157,7 +154,6 @@ private val PILL_HEIGHT = 48.dp
 private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editingMessages by rememberSaveable { mutableStateOf(false) }
-    var showColors by rememberSaveable { mutableStateOf(false) }
     var showLog by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val now by produceState(System.currentTimeMillis()) {
@@ -192,13 +188,12 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
         }
     }
     // The message editor handles its own back press (it asks before dropping unsaved edits).
-    BackHandler(enabled = showColors && !editingMessages) { showColors = false }
-    BackHandler(enabled = tab != 0 && !editingMessages && !showColors) { go(0) }
+    BackHandler(enabled = tab != 0 && !editingMessages) { go(0) }
 
     // Display cutouts (notches, punch holes) are kept clear too, not only the system bars, so no text
     // slides under a cutout in landscape or on phones whose cutout is taller than the status bar.
     val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    val barVisible = !editingMessages && !showColors
+    val barVisible = !editingMessages
     val density = LocalDensity.current
     val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     // Screens scroll behind the floating bar and add this much room at the end of their content.
@@ -228,11 +223,7 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                     .fillMaxSize()
                     .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .imePadding()
-                val destination = when {
-                    editingMessages -> EDITOR
-                    showColors -> COLORS
-                    else -> tab
-                }
+                val destination = if (editingMessages) EDITOR else tab
                 AnimatedContent(
                     targetState = destination,
                     modifier = content,
@@ -254,7 +245,6 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                     ) {
                         when (screen) {
                             EDITOR -> MessagesScreen(model, onClose = { editingMessages = false }, modifier = fill)
-                            COLORS -> ColorsScreen(model, onBack = { showColors = false }, modifier = fill)
                             0 -> HomeScreen(model, now, onLogin, onOpenUrl, onEditMessages = { editingMessages = true }, modifier = fill)
                             1 -> FriendsScreen(model, now, fill)
                             2 -> HistoryScreen(model, now, fill)
@@ -262,7 +252,6 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                                 model, now, onLogin, onOpenUrl,
                                 onEditMessages = { editingMessages = true },
                                 onOpenLog = { showLog = true },
-                                onOpenColors = { showColors = true },
                                 modifier = fill,
                             )
                         }
@@ -287,9 +276,9 @@ private fun AppRoot(model: AppModel, onLogin: () -> Unit, onOpenUrl: (String) ->
                     ),
             )
 
-            // The bar floats on its own, like the AZenith one. It slides away while the editor or the
-            // Colors screen is open and springs back afterwards. Slide only, never alpha: a faded
-            // layer would fade its blur too.
+            // The bar floats on its own, like the AZenith one. It slides away while the editor is open
+            // and springs back afterwards. Slide only, never alpha: a faded layer would fade its
+            // blur too.
             AnimatedVisibility(
                 visible = barVisible,
                 modifier = Modifier.align(Alignment.BottomCenter),

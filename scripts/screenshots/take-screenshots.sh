@@ -3,7 +3,7 @@
 #
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
-# every screen in light and dark theme, plus the Colors screen, the live log popup and the frosted
+# every screen in light and dark theme, plus wallpaper colors, the live log popup and the frosted
 # glass shots (bar over text, popup opening and open, Friends menu). Then comes a motion check (the
 # same app with animations switched on, pressed and swiped around) and an after-midnight check (what
 # Today and the run notification say before the daily run).
@@ -209,15 +209,13 @@ tap "Live log" && sleep 2 && shot "live-log"
 adb shell input keyevent 4
 sleep 1
 
-# The Colors screen: pick a basic color first so the picker shows a selected tile.
+# Wallpaper colors, the one color setting.
 launch
 tab 3 "Settings"
-scroll_to "Colors"
-tap "Colors" && sleep 1 && tap "Purple" && sleep 2 && shot "colors"
-# Back to blue so the dark shots keep the default palette.
-tap "Blue" && sleep 1
-adb shell input keyevent 4
-sleep 1
+scroll_to "System (Dynamic)"
+tap "System (Dynamic)" && sleep 2 && shot "dynamic-color"
+# Back to the built-in palette so the dark shots keep it.
+tap "System (Dynamic)" && sleep 1
 
 adb shell cmd uimode night yes
 sleep 2
@@ -293,11 +291,9 @@ if scroll_to "Live log" && tap "Live log"; then
   adb shell input keyevent 4
   sleep 1
 fi
-if scroll_to "Colors" && tap "Colors"; then
-  hold "Purple" "motion-color-held"
-  tap "Blue"
-  adb shell input keyevent 4
-  sleep 1
+if scroll_to "System (Dynamic)"; then
+  hold "System (Dynamic)" "motion-color-held"
+  tap "System (Dynamic)"
 fi
 
 # Flips the switch at the right end of the row that shows $1. Tapping the name would open the editor.

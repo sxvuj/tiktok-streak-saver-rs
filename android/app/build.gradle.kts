@@ -12,7 +12,7 @@ android {
         applicationId = "com.sxvuj.streaksaver"
         minSdk = 24
         targetSdk = 35
-        versionCode = 19
+        versionCode = 20
         versionName = "1.6.5"
 
         ndk {

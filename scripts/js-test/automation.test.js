@@ -1,4 +1,4 @@
-// Fake TikTok DM page that runs tiktok_automation.js under a virtual clock. Covers the 1.3.0 bugs:
+// Fake TikTok DM page that runs tiktok_automation.js under a virtual clock. Covers these bugs:
 // two messages in one bubble, a stale script typing after the app moved on, and success reported
 // for a message that was never sent. Also a direct message going into a group chat.
 // Usage: node automation.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js

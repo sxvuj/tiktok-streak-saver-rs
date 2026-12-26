@@ -44,10 +44,10 @@ message repeats until the whole list is used.
 - **History** shows every run and the failures for each chat. Tap **Retry failed** to send only
   those messages again. Skipped runs are listed with the reason.
 
-## Change colors
+## Use wallpaper colors
 
-In **Settings > Appearance > Colors**, choose **System (Dynamic)** or one of nine basic colors.
-Dynamic color needs Android 12 or later.
+In **Settings > Appearance**, turn on **System (Dynamic)** to take the app's colors from your
+wallpaper. This needs Android 12 or later. When it's off, the app uses its blue palette.
 
 ## Send a bug report
 

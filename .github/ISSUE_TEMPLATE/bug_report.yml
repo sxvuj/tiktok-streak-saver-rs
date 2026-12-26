@@ -14,7 +14,7 @@ body:
     attributes:
       label: App version
       description: Find it in Settings > About. The app fills this in when you open the form from the app.
-      placeholder: "1.6.3"
+      placeholder: "1.6.5"
     validations:
       required: true
   - type: input

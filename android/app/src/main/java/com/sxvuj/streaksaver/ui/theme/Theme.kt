@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -296,29 +295,23 @@ private fun FitColors.animated(): FitColors = FitColors(
 /**
  * Material 3 Expressive with rounded Google Sans Flex in heavy weights, following the system
  * light/dark setting. With [dynamicColor] on (Android 12+), the colors come from the wallpaper
- * (Monet). Otherwise they come from [accent]: Blue is the built-in Fitbit palette, the other
- * basic colors are generated Material 3 palettes (see Palette.kt).
+ * (Monet). Otherwise the app uses its built-in blue palette.
  */
 @Composable
 fun StreakTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
-    accent: Accent = Accent.Blue,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val generated = remember(accent, darkTheme) {
-        if (accent == Accent.Blue) null else accentScheme(accent, darkTheme)
-    }
     val scheme: ColorScheme = when {
         dynamic -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        generated != null -> generated
         darkTheme -> DarkColors
         else -> LightColors
     }
     val fit = when {
-        dynamic || generated != null -> fitFrom(scheme)
+        dynamic -> fitFrom(scheme)
         darkTheme -> DarkFit
         else -> LightFit
     }

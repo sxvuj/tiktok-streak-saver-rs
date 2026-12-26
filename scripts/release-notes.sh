@@ -61,7 +61,7 @@ echo
 echo "### Install"
 echo
 echo "1. Download the APK, and open it. If Android asks, allow installs from your browser or file manager."
-echo "2. To keep your friends, messages, and settings, install over an earlier release."
+echo "2. If the app is already installed, install the APK over it to keep your friends, messages, and settings."
 echo "3. To check the download, compare its SHA-256 value with the \`.sha256\` file."
 echo
 echo "**Full changelog:** https://github.com/${REPO}/blob/main/CHANGELOG.md"

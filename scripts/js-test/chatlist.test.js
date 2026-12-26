@@ -1,6 +1,6 @@
 // Fake TikTok DM page with a realistic chat list: it scrolls, only part of it is rendered at a time
 // (virtualized), older chats load late (lazy loading) and a clicked chat opens after a delay (slow
-// phone). Covers the 1.3.1 bug where friends that were really in the list came back as
+// phone). Covers the bug where friends that were really in the list came back as
 // "User not found in chat list".
 // Usage: node chatlist.test.js ../../crates/streak-saver-core/assets/tiktok_automation.js
 const fs = require('fs');

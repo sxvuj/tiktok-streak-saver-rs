@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCREENS = [
     "home", "home-dark", "friends", "friends-dark", "history", "history-dark", "settings",
     "settings-dark", "settings-scrolled", "settings-diagnostics", "messages", "live-log",
-    "colors", "menu", "popup-name", "popup-name-dark",
+    "dynamic-color", "menu", "popup-name", "popup-name-dark",
 ]
 
 
