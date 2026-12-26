@@ -3,7 +3,7 @@
 #
 # Installs a DEBUG build, loads made-up demo data into it (debug builds allow `adb shell run-as`),
 # switches on screenshot mode (see DemoMode.kt; release builds can never enter it) and captures
-# every screen in light and dark theme, plus the Colors screen, the live log popup and the frosted
+# every screen in light and dark theme, plus wallpaper colors, the live log popup and the frosted
 # glass shots (bar over text, popup opening and open, Friends menu). Then comes a motion check (the
 # same app with animations switched on, pressed and swiped around) and an after-midnight check (what
 # Today and the run notification say before the daily run).
@@ -209,15 +209,21 @@ tap "Live log" && sleep 2 && shot "live-log"
 adb shell input keyevent 4
 sleep 1
 
-# The Colors screen: pick a basic color first so the picker shows a selected tile.
+# Wallpaper colors, the one color setting. A green system palette makes the change easy to see.
+adb shell "settings put secure theme_customization_overlay_packages '{\"android.theme.customization.system_palette\":\"3A7D44\",\"android.theme.customization.accent_color\":\"3A7D44\",\"android.theme.customization.color_source\":\"preset\"}'"
+sleep 5
+# Flips the switch. The extra swipe lifts its row clear of the floating bottom bar.
+flip_dynamic() {
+  tab 3 "Settings"
+  scroll_to "System (Dynamic)" && adb shell input swipe 540 1500 540 1150 400 && sleep 1 && tap "System (Dynamic)"
+}
 launch
-tab 3 "Settings"
-scroll_to "Colors"
-tap "Colors" && sleep 1 && tap "Purple" && sleep 2 && shot "colors"
-# Back to blue so the dark shots keep the default palette.
-tap "Blue" && sleep 1
-adb shell input keyevent 4
-sleep 1
+flip_dynamic
+tab 0 "Today"; shot "dynamic-color"
+# Back to the built-in palette so the dark shots keep it.
+flip_dynamic
+adb shell settings delete secure theme_customization_overlay_packages
+sleep 5
 
 adb shell cmd uimode night yes
 sleep 2
@@ -293,11 +299,9 @@ if scroll_to "Live log" && tap "Live log"; then
   adb shell input keyevent 4
   sleep 1
 fi
-if scroll_to "Colors" && tap "Colors"; then
-  hold "Purple" "motion-color-held"
-  tap "Blue"
-  adb shell input keyevent 4
-  sleep 1
+if scroll_to "System (Dynamic)"; then
+  hold "System (Dynamic)" "motion-color-held"
+  tap "System (Dynamic)"
 fi
 
 # Flips the switch at the right end of the row that shows $1. Tapping the name would open the editor.

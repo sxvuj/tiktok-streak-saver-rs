@@ -82,6 +82,24 @@ def vector(body):
             f"{body}</vector>\n")
 
 
+# Launcher sizing. A logo in an adaptive icon should be 48 to 66 dp of the 108 dp layer
+# (developer.android.com/develop/ui/views/launch/icon_design_adaptive). The paths above are 72 dp
+# tall, so the launcher layers scale them down around the glyph's centre and lift it to (54, 54).
+# The themed (monochrome) icon is a flat shape that looks heavier, so it is a little smaller.
+COLOR_SCALE = 0.78
+THEMED_SCALE = 0.70
+
+
+def launcher_group(body, scale):
+    return ('    <group\n'
+            '        android:pivotX="54"\n'
+            '        android:pivotY="55"\n'
+            f'        android:scaleX="{scale:.2f}"\n'
+            f'        android:scaleY="{scale:.2f}"\n'
+            '        android:translateY="-1">\n'
+            + body + '    </group>\n')
+
+
 def foreground():
     out = []
     for path, gradient in LAYERS:
@@ -103,7 +121,7 @@ def foreground():
     out.append(f'    <path\n        android:pathData="{CHECK}"\n        android:strokeColor="#FFFFFFFF"\n'
                '        android:strokeWidth="6"\n        android:strokeLineCap="round"\n'
                '        android:strokeLineJoin="round" />\n')
-    return vector("".join(out))
+    return vector(launcher_group("".join(out), COLOR_SCALE))
 
 
 def silhouette():
@@ -143,7 +161,8 @@ def main():
     (RES / "ic_launcher_background.xml").write_text(vector(
         '    <path android:fillColor="#FFFFFFFF" android:pathData="M0,0h108v108h-108z" />\n'),
         encoding="utf-8")
-    (RES / "ic_launcher_monochrome.xml").write_text(vector(mono_body("#FF000000")), encoding="utf-8")
+    (RES / "ic_launcher_monochrome.xml").write_text(
+        vector(launcher_group(mono_body("#FF000000"), THEMED_SCALE)), encoding="utf-8")
     # The status bar icon is the same silhouette, scaled to fill its 24dp box.
     (RES / "ic_stat_streak.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'

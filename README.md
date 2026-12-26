@@ -78,7 +78,7 @@ Contributions are welcome. Read the [contributing guide](CONTRIBUTING.md) and th
 - To report a problem, [open an issue](https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml).
   Attach the file from **Settings > Diagnostics > Send logs**.
 - To report a security problem, see the [security policy](SECURITY.md).
-- To see what changed in each version, read the [changelog](CHANGELOG.md).
+- To see what's in the current release, read the [changelog](CHANGELOG.md).
 
 ## License
 
@@ -99,8 +99,6 @@ same license.
 - [AZenith](https://github.com/Liliya2727/AZenith) by Zexshia: the floating bottom bar and
   frosted look are inspired by it, and the transitions are adapted from its source under the
   [Apache License 2.0](licenses/AZenith-Apache-2.0.txt).
-- [Specter](https://github.com/dpejoh/specter) by dpejoh: inspiration for the blend of
-  Material 3 Expressive and frosted glass.
 - [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex): the typeface, under
   the [SIL Open Font License 1.1](licenses/GoogleSansFlex-OFL.txt).
 

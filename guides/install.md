@@ -61,30 +61,10 @@ The app shows how many chats were added, already in the list, or unreadable.
 | Platforms | Android, experimental iOS | Android |
 | Updates from | Jon2G releases | This repository's releases |
 
-## If Play Protect blocks the install
-
-Google Play Protect blocked version 1.0.0 on at least one phone with the message "Harmful app
-blocked". Play Protect doesn't say why, and the cause isn't known.
-
-- The release signature is valid. The build checks it with `apksigner verify`.
-- For version 1.1.1, the build that installed and the build that was blocked came from the same
-  commit. The known difference was the signing certificate. This is an observation, not an
-  explanation.
-- Since version 1.2.0, the app no longer requests `USE_EXACT_ALARM`. This isn't a guaranteed fix.
-
-If it happens to you:
-
-1. Compare the APK with the `.sha256` file from the release page.
-2. On the warning, tap **More details**, and then tap **Install anyway**.
-3. Optional: [Appeal to Google](https://support.google.com/googleplay/android-developer/contact/protectappeals)
-   with the package name `com.sxvuj.streaksaver` and the version.
-4. [Open an issue](https://github.com/sxvuj/tiktok-streak-saver-rs/issues/new?template=bug_report.yml)
-   with your Android version and the exact text of the warning.
-
 ## Developer verification in Indonesia
 
-Android developer verification is a separate check from Play Protect. Since September 30, 2026,
-it applies in Brazil, Indonesia, Singapore, and Thailand. On certified devices, apps from
+Android developer verification is a check that Android runs when you install an app. Since
+September 30, 2026, it applies in Brazil, Indonesia, Singapore, and Thailand. On certified devices, apps from
 unregistered developers can be installed only with `adb` or through an advanced flow. For details,
 see the
 [announcement](https://android-developers.googleblog.com/2026/06/android-developer-verification.html).

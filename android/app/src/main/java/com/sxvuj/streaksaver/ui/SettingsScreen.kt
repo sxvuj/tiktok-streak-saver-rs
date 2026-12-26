@@ -9,19 +9,15 @@ import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,14 +37,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,13 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sxvuj.streaksaver.data.Session
-import com.sxvuj.streaksaver.ui.theme.Accent
 import com.sxvuj.streaksaver.ui.theme.Fit
 import com.sxvuj.streaksaver.ui.theme.supportsDynamicColor
 import kotlinx.coroutines.delay
@@ -81,7 +72,6 @@ fun SettingsScreen(
     onOpenUrl: (String) -> Unit,
     onEditMessages: () -> Unit,
     onOpenLog: () -> Unit,
-    onOpenColors: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui = model.ui
@@ -303,8 +293,7 @@ fun SettingsScreen(
 
         AppearanceCard(
             dynamicColor = model.dynamicColor,
-            accent = model.accent,
-            onOpenColors = onOpenColors,
+            onDynamicColorChange = model::updateDynamicColor,
             modifier = Modifier.entrance(5, entrance),
         )
 
@@ -451,77 +440,22 @@ private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * The entry to the Colors screen: shows which palette is active as a strip of dots (the dots hop
- * when it changes). The choice itself, "System (Dynamic)" or one of the basic colors, is made there.
- */
+/** Wallpaper colors on or off. Off keeps the built-in blue palette. */
 @Composable
 private fun AppearanceCard(
     dynamicColor: Boolean,
-    accent: Accent,
-    onOpenColors: () -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val wallpaper = dynamicColor && supportsDynamicColor
-    val name = if (wallpaper) "System (Dynamic)" else accent.label
     SectionCard(title = "Appearance", modifier = modifier) {
-        ActionRow(
-            title = "Colors",
-            subtitle = "Accent palette and Monet dynamic theme",
-            action = "Choose",
-            tone = Tone.Tertiary,
-            onClick = onOpenColors,
+        SwitchRow(
+            title = "System (Dynamic)",
+            subtitle = if (supportsDynamicColor) "Colors from your wallpaper" else "Needs Android 12 or later",
+            checked = dynamicColor && supportsDynamicColor,
+            onCheckedChange = onDynamicColorChange,
+            enabled = supportsDynamicColor,
         )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .background(colors.surfaceContainerHigh)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            listOf(colors.primary, colors.secondary, colors.tertiary, colors.primaryContainer, Fit.colors.tealContainer)
-                .forEachIndexed { index, swatch ->
-                    Swatch(swatch, index, name)
-                }
-            Spacer(Modifier.weight(1f))
-            AnimatedContent(
-                targetState = name,
-                transitionSpec = { rollingText() },
-                label = "paletteName",
-            ) { label ->
-                Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-            }
-        }
     }
-}
-
-/** One palette dot. On every switch flip the dots hop one after another, like a little wave. */
-@Composable
-private fun Swatch(color: Color, index: Int, trigger: Any) {
-    val hop = remember { Animatable(1f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(trigger) {
-        if (first) {
-            first = false
-            return@LaunchedEffect
-        }
-        delay(index * 60L)
-        hop.animateTo(1.3f, Motion.fastEffects())
-        hop.animateTo(1f, Motion.bouncy())
-    }
-    Box(
-        Modifier
-            .size(28.dp)
-            .graphicsLayer {
-                scaleX = hop.value
-                scaleY = hop.value
-            }
-            .clip(CircleShape)
-            .background(color),
-    )
 }
 
 @Composable
